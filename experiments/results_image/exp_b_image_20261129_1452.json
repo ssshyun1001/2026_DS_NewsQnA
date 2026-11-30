@@ -1,0 +1,2251 @@
+{
+  "experiment": "exp_b_image",
+  "run_at": "2026-11-29T14:52:55",
+  "meta": {
+    "rank_depth": 10,
+    "chunks_per_search": 20,
+    "rrf_k": 60,
+    "bm25_setup_seconds_by_dataset": {
+      "original": {
+        "강남 → 방송인 강남": 5.973,
+        "서울여대 → 서울여자대학교": 4.07,
+        "삼전 → 기업 삼성전자": 6.974,
+        "애플 → 기업 Apple": 6.472,
+        "애플 → 과일 사과": 1.895
+      },
+      "varied": {
+        "강남 → 방송인 강남": 0.521,
+        "서울여대 → 서울여자대학교": 4.158,
+        "삼전 → 기업 삼성전자": 7.336,
+        "애플 → 기업 Apple": 6.576,
+        "애플 → 과일 사과": 1.946
+      }
+    },
+    "target": null,
+    "limit": null,
+    "include_unreachable": false,
+    "excluded_ids": [
+      "OCR001",
+      "OCR002",
+      "OCR005",
+      "SAMOCR011",
+      "SAMOCR012"
+    ],
+    "question_ids": {
+      "original": [
+        "OCR007",
+        "SWUOCR001",
+        "SWUOCR002",
+        "SWUOCR003",
+        "SWUOCR004",
+        "SWUOCR005",
+        "SWUOCR006",
+        "SWUOCR007",
+        "SWUOCR008",
+        "SWUOCR009",
+        "SWUOCR010",
+        "SAMOCR001",
+        "SAMOCR002",
+        "SAMOCR003",
+        "SAMOCR004",
+        "SAMOCR005",
+        "SAMOCR006",
+        "SAMOCR007",
+        "APPLEOCR001",
+        "APPLEOCR005",
+        "APPLEOCR006",
+        "APPLEOCR008",
+        "APPLEOCR009",
+        "APPLEOCR011",
+        "APPLEOCR012",
+        "APPLEFRUIT001"
+      ],
+      "varied": [
+        "OCR007",
+        "SWUOCR001",
+        "SWUOCR002",
+        "SWUOCR003",
+        "SWUOCR004",
+        "SWUOCR005",
+        "SWUOCR006",
+        "SWUOCR007",
+        "SWUOCR008",
+        "SWUOCR009",
+        "SWUOCR010",
+        "SAMOCR001",
+        "SAMOCR002",
+        "SAMOCR003",
+        "SAMOCR004",
+        "SAMOCR005",
+        "SAMOCR006",
+        "SAMOCR007",
+        "APPLEOCR001",
+        "APPLEOCR005",
+        "APPLEOCR006",
+        "APPLEOCR008",
+        "APPLEOCR009",
+        "APPLEOCR011",
+        "APPLEOCR012",
+        "APPLEFRUIT001"
+      ]
+    },
+    "datasets": {
+      "original": "C:\\Users\\LG\\PycharmProjects\\2026_DS_NewsQnA\\experiments\\qa_set.csv",
+      "varied": "C:\\Users\\LG\\PycharmProjects\\2026_DS_NewsQnA\\experiments\\qa_set_hyde_hybrid_varied.csv"
+    }
+  },
+  "rows": [
+    {
+      "engine": "db",
+      "variant": "base",
+      "questions": 26,
+      "recall@5": 0.5,
+      "mrr": 0.391,
+      "avg_seconds": 1.023,
+      "dataset": "original"
+    },
+    {
+      "engine": "db",
+      "variant": "hyde",
+      "questions": 26,
+      "recall@5": 0.538,
+      "mrr": 0.438,
+      "avg_seconds": 2.255,
+      "dataset": "original"
+    },
+    {
+      "engine": "db",
+      "variant": "hybrid",
+      "questions": 26,
+      "recall@5": 1.0,
+      "mrr": 0.798,
+      "avg_seconds": 1.03,
+      "dataset": "original"
+    },
+    {
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "questions": 26,
+      "recall@5": 1.0,
+      "mrr": 0.754,
+      "avg_seconds": 2.262,
+      "dataset": "original"
+    },
+    {
+      "engine": "db",
+      "variant": "base",
+      "questions": 26,
+      "recall@5": 0.423,
+      "mrr": 0.375,
+      "avg_seconds": 0.947,
+      "dataset": "varied"
+    },
+    {
+      "engine": "db",
+      "variant": "hyde",
+      "questions": 26,
+      "recall@5": 0.654,
+      "mrr": 0.575,
+      "avg_seconds": 2.255,
+      "dataset": "varied"
+    },
+    {
+      "engine": "db",
+      "variant": "hybrid",
+      "questions": 26,
+      "recall@5": 0.923,
+      "mrr": 0.709,
+      "avg_seconds": 0.953,
+      "dataset": "varied"
+    },
+    {
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "questions": 26,
+      "recall@5": 0.962,
+      "mrr": 0.804,
+      "avg_seconds": 2.261,
+      "dataset": "varied"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.64,
+      "dataset": "original"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 4.414,
+      "dataset": "original"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.642,
+      "dataset": "original"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 4.416,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.868,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.44,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.873,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.445,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.913,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.146,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.918,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.151,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.88,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.919,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 0.881,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 1.921,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.908,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.209,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.913,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 2.214,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 0.893,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 2.278,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 0.898,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.2,
+      "rank": 5,
+      "seconds": 2.282,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.931,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.104,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.937,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.11,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.946,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.007,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.951,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.012,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.969,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.072,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.974,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.078,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.018,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.918,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.023,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.923,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.818,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.999,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 0.823,
+      "dataset": "original"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 2.004,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.095,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.125,
+      "rank": 8,
+      "seconds": 2.03,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 1.107,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.042,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.988,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.565,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.0,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.577,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.908,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.271,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.92,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.283,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 0.868,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.572,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.879,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.583,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.897,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.163,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.906,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.173,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.952,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.102,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.961,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.111,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.015,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.058,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.026,
+      "dataset": "original"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.069,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.952,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.181,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.959,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.188,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.982,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.174,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.989,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.182,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.895,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.168,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.903,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.175,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.892,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.406,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 1.897,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.411,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.641,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.0,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.647,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.006,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.711,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.258,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.716,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.263,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.061,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.065,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.066,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.069,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.962,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.123,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.964,
+      "dataset": "original"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.125,
+      "dataset": "original"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.679,
+      "dataset": "varied"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.978,
+      "dataset": "varied"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 0.681,
+      "dataset": "varied"
+    },
+    {
+      "id": "OCR007",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 1.98,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.823,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.807,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.827,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.811,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.958,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.216,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.962,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR002",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.221,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.842,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.246,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.846,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR003",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.25,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.901,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 1.912,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.905,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR004",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 1.916,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.949,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.104,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": false,
+      "reciprocal_rank": 0.1,
+      "rank": 10,
+      "seconds": 0.952,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR005",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.108,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.956,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.384,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.96,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR006",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.388,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.072,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.36,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 1.076,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR007",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.364,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.97,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.46,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.975,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR008",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 2.465,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.892,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.465,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.898,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR009",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.471,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.149,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.402,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 1.154,
+      "dataset": "varied"
+    },
+    {
+      "id": "SWUOCR010",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.2,
+      "rank": 5,
+      "seconds": 2.407,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.98,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.2,
+      "rank": 5,
+      "seconds": 2.046,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.2,
+      "rank": 5,
+      "seconds": 0.99,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.056,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.921,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.132,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.93,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR002",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.141,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 1.147,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.334,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.157,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR003",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.344,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.918,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.605,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.5,
+      "rank": 2,
+      "seconds": 0.927,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR004",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.614,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.976,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.215,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.985,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR005",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.224,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.952,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.023,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.96,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR006",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.031,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.928,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.017,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 0.936,
+      "dataset": "varied"
+    },
+    {
+      "id": "SAMOCR007",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.025,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 1.143,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.327,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": false,
+      "reciprocal_rank": 0.125,
+      "rank": 8,
+      "seconds": 1.149,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": false,
+      "reciprocal_rank": 0.125,
+      "rank": 8,
+      "seconds": 2.334,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.976,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.115,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.983,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR005",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.123,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.849,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.089,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.856,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR006",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.096,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 1.001,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 2.103,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.25,
+      "rank": 4,
+      "seconds": 1.007,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR008",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 0.333,
+      "rank": 3,
+      "seconds": 2.109,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.016,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.065,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 1.023,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR009",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.071,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.947,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.061,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.953,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR011",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.067,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.705,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 2.595,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.71,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEOCR012",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.6,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "base",
+      "hit@5": false,
+      "reciprocal_rank": 0.0,
+      "rank": null,
+      "seconds": 0.978,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "hyde",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.57,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 0.98,
+      "dataset": "varied"
+    },
+    {
+      "id": "APPLEFRUIT001",
+      "engine": "db",
+      "variant": "hyde_hybrid",
+      "hit@5": true,
+      "reciprocal_rank": 1.0,
+      "rank": 1,
+      "seconds": 2.573,
+      "dataset": "varied"
+    }
+  ]
+}
