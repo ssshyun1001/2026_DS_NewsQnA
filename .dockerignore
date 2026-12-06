@@ -5,6 +5,7 @@
 
 # 내 컴퓨터 전용 · 개발 도구
 .venv/
+venv/
 .git/
 .idea/
 .claude/

@@ -41,14 +41,6 @@ def get_reader():
         return _reader
 
 
-def uses_gpu() -> bool:
-    try:
-        import torch
-        return torch.cuda.is_available()
-    except ImportError:
-        return False
-
-
 _CHAR_RE = re.compile(r"[0-9A-Za-z가-힣]")
 
 

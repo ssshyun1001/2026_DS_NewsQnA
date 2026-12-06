@@ -33,20 +33,20 @@
 
 | 위치 | 내용 |
 | --- | --- |
-| `web.py:542` | `_open_from_db`의 `when` 변수를 만들기만 하고 안 씀 (11-19 문구 수정 때 남음). 바로 아래 `log(f"...")`의 불필요한 `f`도 같이 |
+| ✅ `web.py:542` | `_open_from_db`의 `when` 변수를 만들기만 하고 안 씀 (11-19 문구 수정 때 남음). 바로 아래 `log(f"...")`의 불필요한 `f`도 같이 |
 | `web/app.js:234` | 상태 줄에 아직 `DB에 저장된 기사 N건으로 먼저 답합니다.` — 답변 시점 줄 · 로그처럼 "N건"을 뺄지 결정 |
-| `qupict/db.py:105` `close_pool()` | 예전 PostgreSQL 호환용 빈 함수, 호출하는 곳 없음 |
-| `qupict/ocr.py:44` `uses_gpu()` | 호출하는 곳 없음 |
+| ✅ `qupict/db.py:105` `close_pool()` | 예전 PostgreSQL 호환용 빈 함수, 호출하는 곳 없음 |
+| ✅ `qupict/ocr.py:44` `uses_gpu()` | 호출하는 곳 없음 |
 | `qupict/db.py` `save_image_description` · `save_chunks` | 서비스는 `save_image_descriptions` · `save_chunks_many`만 씀. 테스트만 부르므로 테스트를 바꾼 뒤 삭제 |
 | `qupict/concurrency.py` 맨 위 주석 | 아직 Supabase 기준 설명 → Firestore 기준으로 수정 (`DB_PARALLEL` 값도 다시 보기) |
 | `qupict/retrieval.py` `retrieve_relevant_articles` | 메모리 모드(`run.py --memory`, `web.py`)의 기본값이 아직 HyDE + Multi-Query 켜짐. 서비스는 Hybrid만 쓰기로 했으므로 맞출지 결정 |
-| `requirements.txt` `pyyaml` | import하는 곳 없음 (`targets.yaml` · `qa_set.yaml` 삭제 뒤 남음) |
+| ✅ `requirements.txt` `pyyaml` | import하는 곳 없음 (`targets.yaml` · `qa_set.yaml` 삭제 뒤 남음) |
 
 ## 4. 설정
 
 | 위치 | 내용 |
 | --- | --- |
-| `.dockerignore` | `.venv/`만 빼고 있는데 로컬 가상환경 폴더는 `venv/` → 로컬에서 `docker build`하면 `venv/`가 이미지에 들어감. `venv/` 한 줄 추가 (Cloud Build는 git 기준이라 배포에는 영향 없음) |
+| ✅ `.dockerignore` | `.venv/`만 빼고 있는데 로컬 가상환경 폴더는 `venv/` → 로컬에서 `docker build`하면 `venv/`가 이미지에 들어감. `venv/` 한 줄 추가 (Cloud Build는 git 기준이라 배포에는 영향 없음) |
 
 ---
 
@@ -54,7 +54,7 @@
 
 - [x] 1. 지워도 되는 파일 삭제 + 같이 할 일
 - [ ] 2. 정해야 할 파일 결정
-- [ ] 3. 코드 정리
-- [ ] 4. `.dockerignore`에 `venv/` 추가
-- [ ] `python tests/run_offline.py` 통과 확인
+- [ ] 3. 코드 정리 (✅ 표시한 4개 완료, 나머지는 결정 필요)
+- [x] 4. `.dockerignore`에 `venv/` 추가
+- [x] `python tests/run_offline.py` 통과 확인 (3·4번 일부 정리 후, 18개 모두 통과)
 - [ ] README · PROGRESS의 테스트 수 · 폴더 구조 갱신

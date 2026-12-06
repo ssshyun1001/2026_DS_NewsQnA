@@ -102,10 +102,6 @@ def ping() -> None:
     _client().collection(COUNTERS).document("topics").get()
 
 
-def close_pool() -> None:
-    """예전(PostgreSQL 연결 풀) 호환용. Firestore는 닫을 연결이 없다."""
-
-
 # ---------------------------------------------------------------- 공통 도구
 
 def _now() -> datetime:
