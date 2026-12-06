@@ -1,5 +1,5 @@
 """
-유사도 확인 도구 — 기준값 없이 실제 유사도 보기
+유사도 확인 도구: 기준값 없이 실제 유사도 보기
 
 왜 필요한가
   질문 답변은 유사도가 기준값(RELEVANCE_SIMILARITY_THRESHOLD, 기본 0.5) 미만인 청크를 버린다.
@@ -101,7 +101,7 @@ def show_question(topic_id: int, selected: SelectedSense, question: str,
     for name, label in VARIANT_NAMES.items():
         print(f"\n=== {name}: {label} ===")
         if not hits[name]:
-            print("  (청크 없음 — 이 topic을 index-all 했는지 확인하세요)")
+            print("  (청크 없음: 이 topic을 index-all 했는지 확인하세요)")
             continue
         for h in hits[name][:top]:
             mark = "O" if h.similarity >= threshold else "-"

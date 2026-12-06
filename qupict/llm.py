@@ -41,7 +41,7 @@ _llm_slots = threading.BoundedSemaphore(LLM_GLOBAL_CONCURRENCY)
 
 @asynccontextmanager
 async def llm_slot():
-    """async with llm_slot(): … — 서버 전체의 동시 요청 상한(LLM_GLOBAL_CONCURRENCY) 안에서 요청 하나를 보낸다.
+    """서버 전체의 동시 요청 상한(LLM_GLOBAL_CONCURRENCY) 안에서 요청 하나를 보낸다. 쓰는 법: async with llm_slot(): …
     작업마다 이벤트 루프가 달라서 asyncio.Semaphore로는 루프끼리 나눠 쓸 수 없다 → 스레드용 세마포어를
     다른 스레드에서 기다려(asyncio.to_thread) 이벤트 루프를 막지 않는다."""
     await asyncio.to_thread(_llm_slots.acquire)

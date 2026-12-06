@@ -1,5 +1,5 @@
 """
-실험 A — 관련성 필터링 성능 비교 (기획안 7단계), 정답 JSON 기준
+실험 A: 관련성 필터링 성능 비교 (기획안 7단계), 정답 JSON 기준
 
 evalset/labeled_set_*.json(python evalset/build_labeled_set.py로 만든 정답, 검색어 단위로 나뉜 파일 전부)을 읽어, 방법별로
 "관련 기사를 얼마나 정확히 골라내는지" 비교한다. DB는 쓰지 않는다.

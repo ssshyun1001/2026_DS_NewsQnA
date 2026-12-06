@@ -1,5 +1,5 @@
 """
-[5단계] 검색 — 질문에 답할 근거 청크 찾기
+[5단계] 검색: 질문에 답할 근거 청크 찾기
 
   search_topic(topic_id, question, selected)   DB 버전 (Firestore 벡터 검색): 질문 답변은 이걸 쓴다
   build_in_memory_store / retrieve_relevant_articles
@@ -240,7 +240,7 @@ def search_topic(
         try:
             lexical = lexical_search(topic_id, search_question, k * 3, period_days, statuses)
         except Exception as e:                       # 키워드 검색이 실패해도 벡터 검색 결과로 답한다
-            print(f"  [경고] 키워드 검색(BM25) 실패 ({type(e).__name__}) — 벡터 검색 결과만 쓴다")
+            print(f"  [경고] 키워드 검색(BM25) 실패 ({type(e).__name__}). 벡터 검색 결과만 쓴다")
             lexical = []
         t.note = f"후보 {len(lexical)}개"
     return rrf_fuse(dense, lexical)[:k]
@@ -254,7 +254,7 @@ def warm_up_search(topic_id: int, statuses: tuple[str, ...] = SEARCH_STATUSES) -
     try:
         bm25.topic_index(topic_id, statuses)
     except Exception as e:
-        print(f"  [경고] 키워드 검색(BM25) 인덱스 미리 만들기 실패 ({type(e).__name__}) — 첫 질문 때 다시 만든다")
+        print(f"  [경고] 키워드 검색(BM25) 인덱스 미리 만들기 실패 ({type(e).__name__}). 첫 질문 때 다시 만든다")
 
 
 def lexical_search(topic_id: int, question: str, limit: int, period_days: int | None = None,
@@ -311,7 +311,7 @@ def search_vectors(topic_id: int, vectors: list[list[float]], per_vector: int,
 
 
 # ---------------------------------------------------------------------------
-# FAISS 메모리 버전 (기존 방식 — 실험 B 비교용)
+# FAISS 메모리 버전 (DB가 없을 때 · 실험 B 비교용)
 # ---------------------------------------------------------------------------
 
 def build_in_memory_store(articles: list[Article]) -> FAISS:
@@ -350,14 +350,17 @@ def retrieve_relevant_articles(
     topic: str = "",
     top_k: int | None = None,
     similarity_threshold: float | None = None,
-    use_hyde: bool = True,
-    use_multi_query: bool = True,
+    use_hyde: bool = False,
+    use_multi_query: bool = False,
 ) -> list[Article]:
     """
     질문과 코사인 유사도가 similarity_threshold 이상인 기사만, 최대 top_k개까지 반환한다.
 
     top_k는 "정확히 이 개수를 채운다"가 아니라 상한(cap)이다. threshold를 통과한
     기사가 top_k보다 적으면 그만큼만, 하나도 없으면 빈 리스트를 반환한다.
+
+    DB가 없을 때 쓰는 메모리 버전 검색이다. 기본은 질문 그대로 벡터 검색만 한다 (BM25는 DB 버전에만 있음).
+    use_hyde · use_multi_query는 실험 B(exp_b_retrieval)에서 비교할 때만 켠다.
 
     검색 텍스트는 다음을 모두 포함한다 (use_multi_query=True일 때):
       1. 원 질문 + HyDE 가상 문장 (_build_search_text 결과, use_hyde로 on/off)

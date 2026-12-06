@@ -1,5 +1,5 @@
 """
-터미널 입력 도우미 — 실행 파일 3개(run.py · admin.py · evaluate.py)가 같이 쓴다
+터미널 입력 도우미: 실행 파일 3개(run.py · admin.py · evaluate.py)가 같이 쓴다
 
   setup_console()      Windows 콘솔 준비: 한글 깨짐 방지 + asyncio 루프 설정 (실행 파일 맨 위, asyncio.run 전에 한 번)
   read_line(prompt)    빈 입력·한글 조합 중 깨진 입력을 다시 받는다

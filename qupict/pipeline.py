@@ -1,5 +1,5 @@
 """
-DB 파이프라인 묶음 — 0~5단계를 topic(검색어 × 고른 의미) 단위로 이어서 실행한다
+DB 파이프라인 묶음: 0~5단계를 topic(검색어 × 고른 의미) 단위로 이어서 실행한다
 
 admin.py(서비스 DB 관리)와 evaluate.py(평가)의 명령들이 이 파일의 함수를 부른다.
 (서비스 run.py는 이 파일을 거치지 않고 단계 함수를 직접 부른다)
@@ -91,7 +91,7 @@ class CollectTargetResult:
         if self.representatives < LABEL_PER_TARGET:
             # 상한까지 찼으면 검색 결과는 더 있다 → 상한을 올린다. 상한보다 적게 찾았으면 기간 안 기사가 부족하다
             hint = "--max를 늘려" if self.collected.searched >= self.max_articles else "--days를 늘려"
-            text += (f"  ⚠ 라벨 목표 {LABEL_PER_TARGET}건보다 {LABEL_PER_TARGET - self.representatives}건 적음"
+            text += (f"  [부족] 라벨 목표 {LABEL_PER_TARGET}건보다 {LABEL_PER_TARGET - self.representatives}건 적음"
                      f" ({hint} 다시 수집하면 이어서 채움)")
         return text
 

@@ -1,5 +1,5 @@
 """
-DB 점검 스크립트 — Firestore 연결, 검색 인덱스, 저장·조회 함수(qupict/db.py)가 제대로 동작하는지 확인한다.
+DB 점검 스크립트: Firestore 연결, 검색 인덱스, 저장·조회 함수(qupict/db.py)가 제대로 동작하는지 확인한다.
 
 실행 (프로젝트 폴더에서):
     python tests/check_db.py
@@ -39,7 +39,7 @@ def check(name: str, ok: bool, detail: object = "") -> None:
     if not ok:
         raise AssertionError(f"{name} 실패 {detail}")
     _passed += 1
-    print(f"  ✅ {name}")
+    print(f"  ok  {name}")
 
 
 def fake_embedding(seed: int) -> list[float]:
@@ -115,13 +115,13 @@ def check_pipeline() -> None:
     print("[5] 4단계: 이미지 설명 · 청크")
     images = db.get_images_to_describe(topic_id)
     check("'관련' 기사의 설명 없는 이미지 1장", len(images) == 1, images)
-    db.save_image_description(images[0].image_id, "LLM 이미지 설명", "test")
+    db.save_image_descriptions([(images[0].image_id, "LLM 이미지 설명")], "test")
     todo = db.get_articles_without_chunks(topic_id)
     check("청크 없는 '관련' 기사 1건", [x.link for x in todo] == [link(1)])
     chunks = [db.Chunk("본문 청크", fake_embedding(10)),
               db.Chunk("LLM 이미지 설명", fake_embedding(11), "image", images[0].image_id)]
-    db.save_chunks(link(1), chunks)
-    db.save_chunks(link(1), chunks)  # 다시 저장해도 교체만 된다
+    db.save_chunks_many([(link(1), chunks)])
+    db.save_chunks_many([(link(1), chunks)])  # 다시 저장해도 교체만 된다
     check("청크 다시 저장 시 교체 (중복 안 생김)", not db.get_articles_without_chunks(topic_id))
 
     print("[6] 5단계: 벡터 검색")
@@ -158,18 +158,18 @@ def main() -> None:
     try:
         check_connection()
     except Exception as e:
-        print(f"\n❌ DB에 연결하지 못했습니다: {e}")
+        print(f"\n[실패] DB에 연결하지 못했습니다: {e}")
         print("   - .env에 FIRESTORE_PROJECT가 있는지")
         print("   - gcloud auth application-default login 으로 로그인했는지 확인하세요 (README의 DB 설정 참고).")
         sys.exit(1)
     try:
         check_pipeline()
     except Exception as e:
-        print(f"\n❌ {e}")
+        print(f"\n[실패] {e}")
         sys.exit(1)
     finally:
         cleanup()
-    print(f"\n🎉 전부 통과 ({_passed}개). 점검용 데이터는 지웠습니다.")
+    print(f"\n전부 통과 ({_passed}개). 점검용 데이터는 지웠습니다.")
 
 
 if __name__ == "__main__":

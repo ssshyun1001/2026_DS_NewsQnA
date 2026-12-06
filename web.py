@@ -1,5 +1,5 @@
 """
-QuPicT 웹 서비스 — run.py의 질문 서비스를 브라우저 화면으로 쓴다
+QuPicT 웹 서비스: run.py의 질문 서비스를 브라우저 화면으로 쓴다
 
     python web.py                 http://127.0.0.1:8000 에서 실행
     python web.py --port 8080     포트 바꾸기
@@ -99,6 +99,12 @@ class Job:
 
 
 _KST = timezone(timedelta(hours=9))     # 화면에 보이는 시각은 한국 시간 (서버(Cloud Run)는 UTC로 돈다)
+
+
+def _day(at: datetime) -> str:
+    """시각 → 날짜만. 예: "11월 16일" (한국 시간)"""
+    k = at.astimezone(_KST) if at.tzinfo else at
+    return f"{k.month}월 {k.day}일"
 
 
 def _when(at: datetime) -> str:
@@ -245,7 +251,6 @@ class PrepareRequest(BaseModel):
     sense_name: str = ""                    # 후보 이름 (있으면 번호 대신 이것으로 찾는다: 후보 순서는 고른 횟수에 따라 바뀔 수 있음)
     custom_description: str = ""            # "기타 (직접 입력)" 설명
     max_articles: int = Field(default=100, ge=1, le=500)
-    memory: bool = False                    # DB 없이 메모리(FAISS) 버전
 
 
 class LeaveRequest(BaseModel):
@@ -563,12 +568,12 @@ def prepare(req: PrepareRequest) -> dict:
     except EnvironmentError as e:
         raise HTTPException(500, str(e))
     selected = _select(req)
-    memory = req.memory or not settings.has_db
+    memory = not settings.has_db               # 메모리(FAISS) 버전은 DB 설정이 없을 때만 쓴다
     label = f"{selected.query} ({selected.sense.name})"
     job_id = uuid.uuid4().hex
     job = Job(label=label)
     job.logs.append(f"[0단계] 선택한 의미 → {selected.sense.name}: {selected.sense.definition}")
-    if memory and not req.memory:
+    if memory:
         job.logs.append("FIRESTORE_PROJECT가 없어 DB 없이(메모리 버전으로) 실행합니다.")
     _sweep()                                   # 새 작업을 받을 때 오래 안 쓴 작업 · 세션을 같이 정리한다
     with _lock:
@@ -596,7 +601,9 @@ def job_status(job_id: str) -> dict:
             "hot": job.hot, "hot_articles": job.hot_articles, "elapsed": round(job.elapsed, 1),
             # db_articles: 준비 전에 DB에 있던 질문 가능 기사 수 (None 확인 중, 0 없음 → 저장 뒤에 답함)
             # basis: 세션이 열렸으면 {"stage": "db"(먼저 답하는 중) / "fresh"(새 기사까지), "note": 화면 안내}
-            "db_articles": job.db_articles, "basis": job.basis.payload() if job.basis else None}
+            # db_collected: 먼저 답할 때 쓰는 기사를 마지막으로 수집한 날짜 (예: "11월 16일", 모르면 "")
+            "db_articles": job.db_articles, "basis": job.basis.payload() if job.basis else None,
+            "db_collected": _day(job.basis.db_collected_at) if job.basis and job.basis.db_collected_at else ""}
 
 
 # ---------------------------------------------------------------------------
@@ -675,7 +682,7 @@ def ask_stream(req: AskRequest) -> StreamingResponse:
 
 def _answer_payload(answer: Answer, basis: Optional[dict] = None) -> dict:
     """답변 → 화면에 보낼 내용. 답변에서 실제로 인용한 기사만 출처로 보여 준다
-    (번호는 답변 속 "(기사 N)"과 같게 유지) — run.print_answer와 같은 규칙.
+    (번호는 답변 속 "(기사 N)"과 같게 유지): run.print_answer와 같은 규칙.
     basis: 어느 때 저장된 기사를 참고한 답변인지 (_basis_payload, 메모리 버전은 None)"""
     shown = answer.cited or list(range(1, len(answer.sources) + 1))
     sources = []

@@ -107,7 +107,7 @@ _HANJA_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
 
 def _has_hanja(text: str) -> bool:
-    """한자가 섞인 단어인지. (예: "出荷", "積雪" — 한국 기사 본문과 거의 일치하지 않는다)"""
+    """한자가 섞인 단어인지. (예: "出荷", "積雪": 한국 기사 본문과 거의 일치하지 않는다)"""
     return bool(_HANJA_RE.search(text))
 
 
@@ -196,7 +196,7 @@ def load_sense_candidates(query: str) -> tuple[SenseCandidates, str]:
     처음 만든 후보를 DB(query_senses)에 저장해 두고 계속 쓰면 기준이 고정되고 LLM 비용도 0이 된다.
     예전에 "기타"로 직접 입력해 저장된 의미도 함께 돌려준다 (많이 고른 순, 최대 MAX_SAVED_CUSTOM개).
 
-    돌려주는 값: (후보 목록, 출처) — 출처는 "DB", "LLM → DB 저장", "LLM (DB 없음)" 등
+    돌려주는 값: (후보 목록, 출처). 출처는 "DB", "LLM → DB 저장", "LLM (DB 없음)" 등
 
       - FIRESTORE_PROJECT가 비어 있으면 DB 없이 LLM만 쓴다 (DB를 안 띄운 팀원도 실행 가능)
       - DB 연결에 실패해도 멈추지 않고 LLM으로 계속한다 (경고만 출력)
@@ -475,7 +475,7 @@ def _choose(candidates: SenseCandidates) -> SelectedSense:
         return select_sense(candidates, 0)
 
     for i, s in enumerate(candidates.senses, 1):
-        print(f"  {i}. {s.name} — {s.definition}{sense_label(candidates, s)}")
+        print(f"  {i}. {s.name}: {s.definition}{sense_label(candidates, s)}")
     print("  0. 기타 (직접 입력)")
     while True:
         choice = input("번호> ").strip()

@@ -1,5 +1,5 @@
 """
-실행 파일 3개: run.py(서비스) · admin.py(서비스 DB 관리) · evaluate.py(평가) — 명령·라벨링·대상 처리 (가짜 DB)
+실행 파일 3개: run.py(서비스) · admin.py(서비스 DB 관리) · evaluate.py(평가). 명령·라벨링·대상 처리 (가짜 DB)
 
 LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: python tests/run_offline.py
 """
@@ -13,7 +13,7 @@ sense.remember_selection = lambda c, s: None   # 고른 의미를 실제 DB에 �
 
 # 1) 명령 해석: 서비스(run.py) / 서비스 DB 관리(admin.py) / 평가(evaluate.py)
 called = {}
-run.cmd_ask = lambda words, memory, max_articles=100: called.__setitem__("ask", (words, memory, max_articles))
+run.cmd_ask = lambda words, max_articles=100: called.__setitem__("ask", (words, max_articles))
 admin.cmd_collect_all = lambda q, d, m: called.__setitem__("collect", (q, d, m))
 admin.cmd_filter_all = lambda q, redo: called.__setitem__("filter", (q, redo))
 admin.cmd_index_all = lambda q, img: called.__setitem__("index", (q, img))
@@ -21,9 +21,9 @@ admin.cmd_status = lambda: called.__setitem__("status", True)
 evaluate.cmd_label = lambda q, limit=None: called.__setitem__("label", (q, limit))
 evaluate.cmd_make_qa = lambda q, suggest: called.__setitem__("make-qa", (q, suggest))
 evaluate.cmd_sim = lambda q, question, qa=None: called.__setitem__("sim", (q, question))
-run.main(["애플", "30"]); assert called["ask"] == (["애플", "30"], False, 100)
-run.main(["ask", "애플", "--memory"]); assert called["ask"] == (["애플"], True, 100)    # 예전 "ask" 단어도 그대로
-run.main(["강남", "30", "--max", "15"]); assert called["ask"] == (["강남", "30"], False, 15)
+run.main(["애플", "30"]); assert called["ask"] == (["애플", "30"], 100)
+run.main(["ask", "애플"]); assert called["ask"] == (["애플"], 100)    # 예전 "ask" 단어도 그대로
+run.main(["강남", "30", "--max", "15"]); assert called["ask"] == (["강남", "30"], 15)
 admin.main(["collect-all", "--target", "강남", "--max", "15"]); assert called["collect"] == ("강남", 30, 15)
 admin.main(["filter-all", "--redo"]); assert called["filter"] == (None, True)
 admin.main(["index-all", "--no-images"]); assert called["index"] == (None, False)

@@ -1,5 +1,5 @@
 """
-실험 B (이미지 질문만) — 기본 벡터, HyDE, Hybrid, HyDE + Hybrid 비교
+실험 B (이미지 질문만): 기본 벡터, HyDE, Hybrid, HyDE + Hybrid 비교
 
 골든셋에서 "사진·도표·포스터 속 글자(OCR)로만 답할 수 있는 질문"만 골라
 experiments/exp_b_hyde_hybrid.py와 같은 방법으로 검색 방식 4가지를 비교한다.
@@ -15,7 +15,7 @@ experiments/exp_b_hyde_hybrid.py와 같은 방법으로 검색 방식 4가지를
 기본으로 빼는 질문(UNREACHABLE_IDS): 근거 기사가 topic에 없거나 '무관' 판정이라 어떤 방식으로도 검색에 안 나오는 질문.
   --include-unreachable 을 주면 이것도 넣는다 (Recall이 그만큼 낮아짐).
 
-지표: Recall@5, MRR(10위까지), 질문당 평균 검색 시간 — exp_b_hyde_hybrid.py와 같다.
+지표: Recall@5, MRR(10위까지), 질문당 평균 검색 시간: exp_b_hyde_hybrid.py와 같다.
 
 실행:
   python experiments/exp_b_image.py                        # 기존 질문 + 다양한 표현 질문 둘 다
@@ -97,7 +97,7 @@ def main() -> None:
     all_summary, all_rows, setup_by_dataset, ids_by_dataset = [], [], {}, {}
     for name, path in datasets.items():
         items = load_image_items(path, args.target, args.include_unreachable)[:args.limit]
-        print(f"\n골든셋 {name} — {path.name}: 이미지 질문 {len(items)}개", flush=True)
+        print(f"\n골든셋 {name}: {path.name}: 이미지 질문 {len(items)}개", flush=True)
         if not items:
             continue
         summary, rows, setup = run(items)

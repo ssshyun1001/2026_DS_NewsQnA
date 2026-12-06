@@ -1,5 +1,5 @@
 """
-[2·3단계] 필터링 — 중복 제거 → 1차 규칙 필터 → 2차 LLM 검증
+[2·3단계] 필터링: 중복 제거 → 1차 규칙 필터 → 2차 LLM 검증
 
 0단계에서 고른 의미(SelectedSense)를 기준으로, 수집한 기사가 그 대상을 실제로 다루는지 판정한다.
 
@@ -522,7 +522,7 @@ LLM_RETRY_WAIT_MAX_SECONDS = 30.0      # 쉬는 시간의 상한 (이 이상 늘
 
 
 async def llm_verify(articles: list[Article], selected: SelectedSense) -> tuple[list[Verdict], list[str]]:
-    """LLM으로 관련 / 무관을 판정한다 (보류 없음). (판정 목록, 판정 못 한 기사 link 목록 — 항상 비어 있음)
+    """LLM으로 관련 / 무관을 판정한다 (보류 없음). (판정 목록, 판정 못 한 기사 link 목록: 항상 비어 있음)
 
     모든 기사를 LLM이 직접 판정할 때까지 묻는다:
       1) LLM_BATCH_SIZE건씩 묶어 판정
@@ -543,7 +543,7 @@ async def llm_verify(articles: list[Article], selected: SelectedSense) -> tuple[
                         [("system", system), ("human", f"아래 기사들을 판정하라.\n\n{_articles_block(batch)}")]
                     )
             except Exception as e:
-                print(f"  [경고] LLM 판정 실패 ({type(e).__name__}) — 기사 {len(batch)}건은 다시 묻는다")
+                print(f"  [경고] LLM 판정 실패 ({type(e).__name__}). 기사 {len(batch)}건은 다시 묻는다")
                 return []
         verdicts, seen = [], set()
         for v in result.verdicts:

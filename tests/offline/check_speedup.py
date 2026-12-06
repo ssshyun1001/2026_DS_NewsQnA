@@ -1,5 +1,5 @@
 """
-속도 최적화가 결과를 바꾸지 않는지 — 예전 방식(차례로 실행)과 새 방식(동시 실행·한꺼번에)의 결과 비교
+속도 최적화가 결과를 바꾸지 않는지: 예전 방식(차례로 실행)과 새 방식(동시 실행·한꺼번에)의 결과 비교
 
 LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: python tests/run_offline.py
 """
@@ -43,7 +43,7 @@ assert took < 0.4, took                                     # 차례로면 0.6�
 assert asyncio.run(aembed_in_batches(emb, [])) == []
 print("2 ok: aembed_in_batches")
 
-# 3) 청크 만들기: 예전(기사마다 임베딩 요청) == 지금(한꺼번에) — 청크 내용·순서·벡터·이미지 id 모두 같다
+# 3) 청크 만들기: 예전(기사마다 임베딩 요청) == 지금(한꺼번에). 청크 내용·순서·벡터·이미지 id 모두 같다
 I.get_embeddings = lambda: FakeEmb()
 arts = [Article(title="제목A", link="A", content="첫 문장이다. " * 60),
         Article(title="제목B", link="B", content=""),                       # 본문 없음 + 이미지 있음

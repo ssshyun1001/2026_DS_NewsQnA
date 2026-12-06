@@ -481,7 +481,7 @@ def get_topic_articles(
     """
     topic에 연결된 기사를 발행일 최신순으로 돌려준다 (임베딩·이미지 포함).
       period_days        : 기준 시각(now, 기본 = 지금)까지 며칠 이내에 발행된 기사만
-      statuses           : 예) ["관련"] — 해당 판정만 (중복 기사 제외)
+      statuses           : 예) ["관련"]: 해당 판정만 (중복 기사 제외)
       include_duplicates : False면 중복(duplicate_of 있음)으로 표시된 기사 제외
       unjudged_only      : 아직 중복 표시도 판정도 없는 기사만 (새로 들어온 기사 처리용)
     """
@@ -654,10 +654,6 @@ def get_images_to_describe(topic_id: int, statuses: Iterable[str] = ("관련",))
     return out
 
 
-def save_image_description(image_id: str, description: str, model: Optional[str] = None) -> None:
-    save_image_descriptions([(image_id, description)], model)
-
-
 def save_image_descriptions(items: list[tuple[str, str]], model: Optional[str] = None) -> None:
     """여러 이미지의 LLM 설명을 한 번에 저장한다. items = [(image_id, 설명)]"""
     if not items:
@@ -712,11 +708,6 @@ class Chunk:
     embedding: list[float]
     source: str = "body"            # 'body' | 'image'
     image_id: Optional[str] = None  # source = 'image'일 때 이미지 id ("기사키/이미지키")
-
-
-def save_chunks(article_link: str, chunks: list[Chunk], model: Optional[str] = None) -> None:
-    """기사 하나의 청크를 통째로 교체 저장한다 (청크 규칙을 바꿔 다시 돌려도 안전)."""
-    save_chunks_many([(article_link, chunks)], model)
 
 
 def save_chunks_many(items: list[tuple[str, list[Chunk]]], model: Optional[str] = None) -> None:

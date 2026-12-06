@@ -1,5 +1,5 @@
 """
-단계별 시간 측정 (qupict/timing.py) — 기록·들여쓰기·요약표, 꺼져 있을 때 아무것도 안 함, run.py --timing
+단계별 시간 측정 (qupict/timing.py): 기록·들여쓰기·요약표, 꺼져 있을 때 아무것도 안 함, run.py --timing
 
 LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: python tests/run_offline.py
 """
@@ -71,7 +71,7 @@ print("3-1 ok: 스레드마다 따로 기록")
 timing.enable(False)
 import run
 called = {}
-run.cmd_ask = lambda words, memory, max_articles=100: called.__setitem__("ask", (words, timing.enabled))
+run.cmd_ask = lambda words, max_articles=100: called.__setitem__("ask", (words, timing.enabled))
 run.main(["강남", "30"]); assert called["ask"] == (["강남", "30"], False)
 run.main(["강남", "30", "--timing"]); assert called["ask"] == (["강남", "30"], True)
 print("4 ok: run.py --timing")

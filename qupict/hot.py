@@ -1,5 +1,5 @@
 """
-많이 보도된 기사 — 수집한 기사 중 중복(비슷한 기사)이 가장 많이 묶인 대표 기사 Top N + 한 줄 요약
+많이 보도된 기사: 수집한 기사 중 중복(비슷한 기사)이 가장 많이 묶인 대표 기사 Top N + 한 줄 요약
 
 2단계 중복 제거에서 "비슷한 기사"는 대표 기사 하나에 묶인다 (article_topics.duplicate_of / FilterOutcome.duplicates).
 묶인 기사가 많다 = 여러 언론사가 같은 내용을 보도했다 = 그 기간의 주요 이슈로 본다.
@@ -19,7 +19,7 @@
     2) 단어        명사를 뽑는다 (filtering.extract_nouns, 중복 제거와 같은 Kiwi). 고유명사 · 영문은 1, 일반명사는 0.5
     3) 공통도      그 단어가 묶음의 다른 기사(제목 + 앞부분) 중 몇 %에 나오나
     4) 흔함 빼기   Top N 묶음 전체에 다 나오는 단어(검색어 "애플" 등)는 IDF로 낮춘다 → 묶음마다 다른 사건을 가리키는 단어가 남는다
-    5) 점수        Σ(품사 가중치 × 공통도 × IDF) / (문장의 단어 수)^0.3 — 긴 문장이 단어 수로만 이기지 않게
+    5) 점수        Σ(품사 가중치 × 공통도 × IDF) / (문장의 단어 수)^0.3: 긴 문장이 단어 수로만 이기지 않게
 
 결과는 기사에 실제로 있는 문장 그대로라서 지어낸 내용이 없고, 같은 입력이면 항상 같은 문장이 나온다.
 고를 문장이 없으면 요약을 비워 둔다 (화면은 제목 · 링크만).
@@ -76,9 +76,9 @@ class HotArticle:
     content: str
     duplicates: int         # 이 기사에 묶인 비슷한 기사 수 (대표 기사 자신은 빼고)
     summary: str = ""       # 한 줄 요약 (summarize가 채운다)
-    # 묶인 비슷한 기사들의 (제목, 본문) — 한 줄 요약에서 "다른 언론사도 쓴 단어"를 셀 때 쓴다
+    # 묶인 비슷한 기사들의 (제목, 본문): 한 줄 요약에서 "다른 언론사도 쓴 단어"를 셀 때 쓴다
     members: list[tuple[str, str]] = field(default_factory=list, repr=False)
-    # 묶인 비슷한 기사들의 제목 · 링크 · 언론사 · 날짜 (최신순) — 화면에서 하나씩 눌러 원문을 연다
+    # 묶인 비슷한 기사들의 제목 · 링크 · 언론사 · 날짜 (최신순): 화면에서 하나씩 눌러 원문을 연다
     similar: list[SimilarArticle] = field(default_factory=list, repr=False)
 
 
@@ -111,7 +111,7 @@ def top_duplicated(articles: list[Article], duplicates: dict[str, str], limit: i
                    pool: Iterable[Article] = ()) -> list[HotArticle]:
     """[메모리 버전] articles(질문에 쓰는 대표 기사) 중 중복이 많이 묶인 순으로 limit건.
     duplicates = {중복 기사 link: 대표 기사 link} (FilterOutcome.duplicates).
-    pool: 중복 기사까지 포함한 수집 기사 전체 — 묶인 기사들의 제목 · 본문(members)을 여기서 찾는다."""
+    pool: 중복 기사까지 포함한 수집 기사 전체: 묶인 기사들의 제목 · 본문(members)을 여기서 찾는다."""
     counts = Counter(duplicates.values())
     by_link = {a.link: a for a in pool}
     members: dict[str, list[tuple[str, str]]] = {}

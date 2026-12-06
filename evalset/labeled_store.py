@@ -1,5 +1,5 @@
 """
-labeled_store.py — 정답 라벨 JSON을 여러 파일로 나눠 저장·읽기
+labeled_store.py: 정답 라벨 JSON을 여러 파일로 나눠 저장·읽기
 
 파일 하나가 너무 커지지 않게 evalset/labeled_set_1.json, labeled_set_2.json, ... 로 나눈다.
 

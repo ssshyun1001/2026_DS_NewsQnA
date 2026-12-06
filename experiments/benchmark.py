@@ -1,5 +1,5 @@
 """
-속도 벤치마크 — 최적화 전·후를 "같은 입력"으로 비교한다 (DB에는 쓰지 않는다: 팀 공용 DB를 건드리지 않음)
+속도 벤치마크: 최적화 전·후를 "같은 입력"으로 비교한다 (DB에는 쓰지 않는다. 팀 공용 Firestore를 건드리지 않음)
 
     python experiments/benchmark.py --target 강남 --save-metas m.json --out before.json   처음: 검색 결과 저장
     python experiments/benchmark.py --target 강남 --metas m.json --out after.json         다음: 같은 기사 목록으로
@@ -12,8 +12,11 @@
   2) 본문 크롤링         crawl_articles                    (--metas가 있으면 저장해 둔 기사 목록 그대로 → 전·후 같은 입력)
   3) 필터링             filter_articles                    (임베딩 → 중복 → 규칙 → LLM, 메모리 버전)
   4) 인덱싱             describe_images_many(최대 --images장) + build_article_chunks
-  5) DB 왕복            연결 1번 비용 · topic 기사 불러오기   (읽기만)
-  6) 질문 답변          search_topic(DB에 저장된 topic) + generate_answer_from_chunks  (qa_set.yaml 질문)
+  5) DB 왕복            Firestore 문서 하나 읽기 3번 · topic 기사 불러오기   (읽기만)
+  6) 질문 답변          search_topic(DB에 저장된 topic, Hybrid) + generate_answer_from_chunks  (experiments/qa_set.csv 질문)
+
+준비물: FIRESTORE_PROJECT와 Google 로그인(gcloud auth application-default login), DB에 --target topic이 있어야 한다.
+4)의 이미지 글은 LLM 설명(VLM)으로 잰다 (서비스 기본인 OCR과 다름).
 
 결과 JSON: 단계별 시간 + 내용 지문(크롤링 본문 해시, 판정, 본문 청크 텍스트, 검색된 청크, 답변)
 → --compare로 최적화 전·후에 "내용이 같은지"도 확인한다.
@@ -37,36 +40,9 @@ setup_console()
 from qupict import db, timing  # noqa: E402
 from qupict.collect import crawl_articles, search_news  # noqa: E402
 from qupict.filtering import filter_articles  # noqa: E402
-from qupict.indexing import MAX_IMAGES_PER_ARTICLE, image_chunk_text  # noqa: E402
+from qupict.indexing import (MAX_IMAGES_PER_ARTICLE, build_article_chunks,  # noqa: E402
+                             describe_images_many, image_chunk_text)
 from qupict.qa import generate_answer_from_chunks  # noqa: E402
-
-try:
-    from qupict.indexing import build_article_chunks, describe_images_many  # noqa: E402
-except ImportError:
-    # 최적화 전 코드(이 함수들이 생기기 전)에서도 돌 수 있게: 그때 index_topic 안에 있던 방식 그대로
-    from qupict.indexing import IMAGE_CONCURRENCY, describe_image, embed_chunks, split_into_chunks  # noqa: E402
-
-    async def build_article_chunks(articles, image_chunks):
-        out = {}
-        for article in articles:
-            bodies = split_into_chunks(article.content)
-            images = image_chunks.get(article.link, [])
-            texts = bodies + [text for _, text in images]
-            if not texts:
-                continue
-            vectors = await embed_chunks(article.title, texts)
-            out[article.link] = ([db.Chunk(t, v) for t, v in zip(bodies, vectors)]
-                                 + [db.Chunk(t, v, source="image", image_id=i)
-                                    for (i, t), v in zip(images, vectors[len(bodies):])])
-        return out
-
-    async def describe_images_many(jobs):
-        semaphore = asyncio.Semaphore(IMAGE_CONCURRENCY)
-
-        async def one(image, title, link):
-            async with semaphore:
-                return await describe_image(image, title, link)
-        return list(await asyncio.gather(*(one(*job) for job in jobs)))
 from qupict.retrieval import search_topic  # noqa: E402
 from qupict.schemas import NewsMeta  # noqa: E402
 
@@ -99,7 +75,7 @@ async def run_benchmark(args) -> dict:
     timing.enable()
     timing.reset()
 
-    # 1) 검색 — 항상 실제로 다시 한다 (시간 측정). 크롤링 입력은 --metas가 있으면 그것을 쓴다
+    # 1) 검색: 항상 실제로 다시 한다 (시간 측정). 크롤링 입력은 --metas가 있으면 그것을 쓴다
     with timing.timed("1) 검색(네이버 API)") as t:
         searched = await search_news(selected, args.days, args.max)
         t.note = f"{len(searched)}건"
@@ -134,10 +110,10 @@ async def run_benchmark(args) -> dict:
         with timing.timed("이미지 설명(VLM)") as t:
             descriptions = await describe_images_many(jobs)
             t.note = f"{sum(d is not None for d in descriptions)} / {len(jobs)}장"
-        image_chunks: dict[str, list[tuple[int, str]]] = {}
+        image_chunks: dict[str, list[tuple[str, str]]] = {}
         for i, ((img, _, link), desc) in enumerate(zip(jobs, descriptions)):
-            if desc:
-                image_chunks.setdefault(link, []).append((-(i + 1), image_chunk_text(img.caption, desc)))
+            if desc:                                 # DB에 저장하지 않으므로 이미지 id는 임시 값
+                image_chunks.setdefault(link, []).append((f"bench/{i}", image_chunk_text(img.caption, desc)))
         built = await build_article_chunks(relevant, image_chunks)
     out["body_chunks"] = {link: [_sha(c.content) for c in chunks if c.source == "body"]
                           for link, chunks in built.items()}
@@ -148,7 +124,7 @@ async def run_benchmark(args) -> dict:
     # 5) DB 왕복 (읽기만)
     with timing.timed("5) DB 왕복"):
         for i in range(3):
-            with timing.timed(f"문서 하나 읽기 (#{i + 1})"):
+            with timing.timed(f"문서 하나 읽기 (#{i + 1})"):        # 첫 번째는 클라이언트 준비 시간이 들어간다
                 db.ping()
         with timing.timed("topic 기사 불러오기") as t:
             usable = db.get_topic_articles(record.id, statuses=ANSWER_STATUSES)
@@ -169,10 +145,7 @@ async def run_benchmark(args) -> dict:
 
             with timing.timed(f"질문 {i}") as qt:
                 hits = search_topic(record.id, question, selected)
-                try:
-                    answer = generate_answer_from_chunks(question, hits, on_token=on_token)
-                except TypeError:            # 최적화 전 코드에는 on_token(스트리밍)이 없다
-                    answer = generate_answer_from_chunks(question, hits)
+                answer = generate_answer_from_chunks(question, hits, on_token=on_token)
                 qt.note = f"첫 글자 {first[0]:.2f}초" if first else "스트리밍 없음"
             out["answers"].append({"question": question, "hits": [f"{h.article.link}#{_sha(h.content)}" for h in hits],
                                    "answer": answer.answer, "first_token_seconds": first[0] if first else None})
@@ -188,7 +161,7 @@ async def run_benchmark(args) -> dict:
 # ---------------------------------------------------------------------------
 
 def _top_records(data: dict) -> dict[str, float]:
-    """단계 이름 → 시간. 이름이 겹치면(질문 1·2·3 안의 HyDE 등) 합친다."""
+    """단계 이름 → 시간. 이름이 겹치면(질문 1·2·3 안의 검색 단계 등) 합친다."""
     totals: dict[str, float] = {}
     for r in data["records"]:
         key = ("  " * r["depth"]) + r["label"]
@@ -203,8 +176,6 @@ def compare(before_path: str, after_path: str) -> None:
     print(f"시간 비교 ({before['started']} → {after['started']})")
     b, a = _top_records(before), _top_records(after)
     for key in list(dict.fromkeys([*b, *a])):
-        if key.strip().startswith("연결 + SELECT"):
-            continue
         bs, as_ = b.get(key), a.get(key)
         diff = f"{(as_ - bs):+7.2f}초 ({(as_ / bs - 1) * 100:+4.0f}%)" if bs and as_ is not None and bs > 0 else ""
         print(f"  {key:<34} {bs if bs is not None else float('nan'):7.2f} → "

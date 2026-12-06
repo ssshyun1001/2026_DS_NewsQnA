@@ -1,5 +1,5 @@
 """
-DB(qupict/db.py, Firestore) 저장·조회 — 가짜 Firestore(메모리)로 0~5단계를 한 바퀴 돌린다
+DB(qupict/db.py, Firestore) 저장·조회: 가짜 Firestore(메모리)로 0~5단계를 한 바퀴 돌린다
 
 실제 Firestore에 연결하지 않는다. 실행: python tests/run_offline.py
 (실제 DB 점검은 python tests/check_db.py)
@@ -107,9 +107,9 @@ print("5 ok: 이미지 설명 (대상 · 저장 · 다시 저장해도 유지)")
 
 # 6) 청크: 교체 저장 · 남는 청크 삭제 · 검색 · 판정 바뀌면 검색 대상도 바뀜
 assert [a.link for a in db.get_articles_without_chunks(tid)] == [link(1)]
-db.save_chunks(link(1), [db.Chunk("본문 청크", vec(10)), db.Chunk("둘째", vec(11)),
-                         db.Chunk("이미지", vec(12), "image", todo[0].image_id)])
-db.save_chunks(link(1), [db.Chunk("본문 청크", vec(10)), db.Chunk("이미지", vec(12), "image", todo[0].image_id)])
+db.save_chunks_many([(link(1), [db.Chunk("본문 청크", vec(10)), db.Chunk("둘째", vec(11)),
+                                db.Chunk("이미지", vec(12), "image", todo[0].image_id)])])
+db.save_chunks_many([(link(1), [db.Chunk("본문 청크", vec(10)), db.Chunk("이미지", vec(12), "image", todo[0].image_id)])])
 assert sorted(i for c, i in fake.docs if c == "chunks") == [f"{db.article_key(link(1))}_000", f"{db.article_key(link(1))}_001"]
 assert db.get_articles_without_chunks(tid) == [] and db.count_pending(tid) == (0, 0)
 hits = db.search_chunks(tid, vec(10), k=2, period_days=7, statuses=("관련", "보류"))

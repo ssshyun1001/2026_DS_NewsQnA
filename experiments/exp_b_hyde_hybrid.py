@@ -164,7 +164,7 @@ def main() -> None:
     all_summary, all_rows = [], []
     setup_by_dataset = {}
     for name, path in datasets.items():
-        print(f"\n골든셋 {name} — {path.name}", flush=True)
+        print(f"\n골든셋 {name}: {path.name}", flush=True)
         items = [item for item in load_qa(path, query=args.target) if item.evidence]
         summary, rows, setup = run(items[:args.limit])
         for row in summary + rows:

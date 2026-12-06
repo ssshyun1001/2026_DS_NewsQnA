@@ -1,5 +1,5 @@
 """
-웹 서비스(web.py) — 화면 → 의미 후보 → 준비(백그라운드) → 진행 로그 → 질문 흐름이 run.py 단계 함수와 맞물리는지
+웹 서비스(web.py): 화면 → 의미 후보 → 준비(백그라운드) → 진행 로그 → 질문 흐름이 run.py 단계 함수와 맞물리는지
 
 단계 함수(수집·필터·인덱싱·검색·답변)는 가짜로 바꾼다. LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0).
 실행: python tests/run_offline.py
@@ -264,6 +264,7 @@ def main() -> None:
     job2 = client.post("/api/prepare", json={"query": "강남", "period_days": 30, "sense_index": 0}).json()
     early = wait_job(job2["job_id"], lambda j: j["session_id"] or j["status"] == "error")
     assert early["status"] == "running" and early["db_articles"] == 6, early     # 수집이 끝나기 전에 질문을 받는다
+    assert early["db_collected"] == "11월 16일", early                               # 상태 줄: "11월 16일까지 수집한 기사로 먼저 답합니다"
     assert early["basis"] == {"stage": "db", "note": "11월 16일 15:20까지 수집해 DB에 저장해 둔 기사를 참고한 답변입니다. "
                                                      "새 기사는 아직 모으는 중입니다."}, early["basis"]
     assert any("새 기사 수집 · 정리가 끝나면 그 기사까지 넣어 답합니다." in x for x in early["logs"]), early["logs"]

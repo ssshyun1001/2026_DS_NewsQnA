@@ -1,5 +1,5 @@
 """
-QuPicT 평가 실행 파일 — 정답 라벨, 질문 세트, 실험 A·B (기획안 7단계)
+QuPicT 평가 실행 파일: 정답 라벨, 질문 세트, 실험 A·B (기획안 7단계)
 
     python evaluate.py label   [--target 강남] [--limit 150]  최신 대표 기사 150건에 정답 라벨 (관련 / 무관 / 보류)
     python evaluate.py make-qa [--target 강남] [--suggest]    실험 B용 질문 세트 만들기 (experiments/qa_set.csv에 추가)
@@ -32,7 +32,7 @@ setup_console()
 
 
 # ---------------------------------------------------------------------------
-# label — 정답 라벨 붙이기
+# label: 정답 라벨 붙이기
 # ---------------------------------------------------------------------------
 
 LABEL_KEYS = {"1": "관련", "2": "무관", "3": "보류"}
@@ -194,8 +194,8 @@ def _parser() -> argparse.ArgumentParser:
 
 
 MENU = [
-    ("exp-b", "실험 B: 검색 평가 (Recall@5, MRR) — 질문 세트 CSV 기준"),
-    ("sim", "유사도 확인 — 질문 세트 CSV 기준"),
+    ("exp-b", "실험 B: 검색 평가 (Recall@5, MRR), 질문 세트 CSV 기준"),
+    ("sim", "유사도 확인: 질문 세트 CSV 기준"),
     ("make-qa", "질문 세트 만들기"),
     ("label", "정답 라벨 붙이기"),
     ("exp-a", "실험 A: 필터링 방법 비교"),

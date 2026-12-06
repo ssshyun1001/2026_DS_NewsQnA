@@ -1,5 +1,5 @@
 """
-이미지 속 글자 읽기(OCR) — 결과 정리, 인덱싱의 OCR 단계, 이미지 청크 글 (가짜 OCR·가짜 DB)
+이미지 속 글자 읽기(OCR): 결과 정리, 인덱싱의 OCR 단계, 이미지 청크 글 (가짜 OCR·가짜 DB)
 
 EasyOCR·DB·네트워크를 실제로 부르지 않는다. 실행: python tests/run_offline.py
 """

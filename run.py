@@ -1,10 +1,9 @@
 """
-QuPicT 서비스 실행 파일 — 사용자가 검색어로 뉴스를 모으고 질문하는 서비스만 들어 있다
+QuPicT 서비스 실행 파일: 사용자가 검색어로 뉴스를 모으고 질문하는 서비스만 들어 있다
 
     python run.py 애플 30                 검색어 + 기간(일) → 의미 선택 → 수집 → 필터 → 인덱싱 → 질문
     python run.py                         검색어·기간을 입력받기
     python run.py 애플 30 --max 30        수집할 최대 기사 수 (기본 100)
-    python run.py 애플 30 --memory        DB 없이 메모리에서 (예전 방식, FAISS 검색)
     python run.py 애플 30 --timing        단계별 걸린 시간 표 보기 (속도 측정, qupict/timing.py)
 
 흐름 (실제 일은 qupict/의 단계 파일이 한다)
@@ -85,7 +84,7 @@ def run_qa_loop(label: str, answer_fn: Callable[[str], Answer], streamed: bool =
     if first_question:
         timing.reset()
         print_answer(answer_fn(first_question), streamed=streamed)
-        timing.report(f"질문 답변 — {first_question[:20]}")
+        timing.report(f"질문 답변: {first_question[:20]}")
     print(f"\n'{label}' 뉴스에 대해 자유롭게 질문하세요. (종료: {'/'.join(sorted(_EXIT_COMMANDS))})\n")
     while True:
         question = read_line("질문> ")
@@ -94,7 +93,7 @@ def run_qa_loop(label: str, answer_fn: Callable[[str], Answer], streamed: bool =
             break
         timing.reset()
         print_answer(answer_fn(question), streamed=streamed)
-        timing.report(f"질문 답변 — {question[:20]}")
+        timing.report(f"질문 답변: {question[:20]}")
 
 
 def _choose_sense(topic: str) -> SelectedSense:
@@ -241,7 +240,7 @@ def oldest_searchable_or_none(topic_id: int, period_days: int | None):
     try:
         return oldest_searchable_date(topic_id, period_days)
     except Exception as e:
-        print(f"  [경고] 기사 기간 조회 실패 ({type(e).__name__}) — 답변에 기간을 표시하지 않습니다")
+        print(f"  [경고] 기사 기간 조회 실패 ({type(e).__name__}). 답변에 기간을 표시하지 않습니다")
         return None
 
 
@@ -291,9 +290,9 @@ class NewsSession:
     topic: str
     articles: list[Article]
     store: object  # FAISS
-    # {중복 기사 link: 대표 기사 link} — 웹 화면의 "많이 보도된 기사"(qupict/hot.py)가 센다
+    # {중복 기사 link: 대표 기사 link}: 웹 화면의 "많이 보도된 기사"(qupict/hot.py)가 센다
     duplicates: dict[str, str] = field(default_factory=dict)
-    # 중복 기사까지 포함한 수집 기사 전체 — "많이 보도된 기사" 한 줄 요약이 묶인 기사들의 본문을 볼 때 쓴다
+    # 중복 기사까지 포함한 수집 기사 전체: "많이 보도된 기사" 한 줄 요약이 묶인 기사들의 본문을 볼 때 쓴다
     pool: list[Article] = field(default_factory=list)
 
 
@@ -347,15 +346,15 @@ def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int 
     run_qa_loop(session.topic, answer, first_question=first_question(selected.query))
 
 
-def cmd_ask(words: list[str], memory: bool, max_articles: int = 100) -> None:
+def cmd_ask(words: list[str], max_articles: int = 100) -> None:
     validate_settings()
     period_days = int(words.pop()) if words and words[-1].isdigit() else None
     topic = " ".join(words) if words else read_line("검색어를 입력하세요: ")
     if period_days is None:
         period_days = read_period_days()
-    if not memory and not settings.has_db:
+    memory = not settings.has_db                 # 메모리 버전은 DB 설정이 없을 때만 쓴다
+    if memory:
         print("FIRESTORE_PROJECT가 없어 DB 없이(메모리 버전으로) 실행합니다.")
-        memory = True
     from qupict.collect import warm_up_parser
     warm_up_parser()        # 크롤링 해석용 프로세스(약 2초)를 의미를 고르는 동안 미리 띄워 둔다
     selected = _choose_sense(topic)
@@ -372,7 +371,6 @@ def cmd_ask(words: list[str], memory: bool, max_articles: int = 100) -> None:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python run.py", description="QuPicT 서비스: 검색어로 뉴스를 모으고 질문하기")
     p.add_argument("words", nargs="*", help="검색어 [기간(일)]")
-    p.add_argument("--memory", action="store_true", help="DB 없이 메모리에서 (예전 방식)")
     p.add_argument("--max", type=int, default=100, dest="max_articles", help="수집할 최대 기사 수 (기본 100)")
     p.add_argument("--timing", action="store_true", help="단계별 걸린 시간을 표로 보여 주기 (속도 측정용)")
     return p
@@ -389,7 +387,7 @@ def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
     if args.timing:
         timing.enable()
-    cmd_ask(list(args.words), args.memory, args.max_articles)
+    cmd_ask(list(args.words), args.max_articles)
 
 
 if __name__ == "__main__":

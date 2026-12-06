@@ -1,5 +1,5 @@
 """
-중복 제거 확인 — 기사를 새로 검색·크롤링하고, 지금 설정한 중복 제거 기준으로 분류한 결과를 보여 준다
+중복 제거 확인: 기사를 새로 검색·크롤링하고, 지금 설정한 중복 제거 기준으로 분류한 결과를 보여 준다
 
   1) 검색어 입력 → 의미 고르기 (run.py와 같은 의미 후보)
   2) 네이버 검색 + 본문 크롤링 (서비스와 같은 수집)
@@ -92,9 +92,9 @@ def print_result(articles, duplicates, grouped, alone) -> None:
 
 def write_result(path: Path, selected: SelectedSense, settings_line: str, articles, duplicates, grouped, alone) -> None:
     md = lambda t: (t or "").replace("\n", " ")
-    item = lambda a: (f"**{md(a.title)}** — {a.press or '언론사 모름'}, {_date(a)} · [링크]({a.link})\n"
+    item = lambda a: (f"**{md(a.title)}**: {a.press or '언론사 모름'}, {_date(a)} · [링크]({a.link})\n"
                       f"  > {md(a.content[:SNIPPET])}…")
-    L = [f"# 중복 제거 확인 — {selected.query} → {selected.sense.name}", "",
+    L = [f"# 중복 제거 확인: {selected.query} → {selected.sense.name}", "",
          f"- 실행: {datetime.now():%Y-%m-%d %H:%M}",
          f"- 설정: {settings_line}",
          f"- 기사 {len(articles)}건 → 중복으로 걸린 기사 {len(duplicates)}건 / 남은 기사 {len(articles) - len(duplicates)}건",

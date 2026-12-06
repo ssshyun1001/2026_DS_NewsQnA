@@ -1,5 +1,5 @@
 """
-build_labeled_set.py — 평가용 정답 라벨링 도구 (DB 없이 JSON 파일에 계속 쌓는다)
+build_labeled_set.py: 평가용 정답 라벨링 도구 (DB 없이 JSON 파일에 계속 쌓는다)
 
 한 번 실행하면 아래를 반복한다. 검색어에 q를 입력하면 끝난다.
 
