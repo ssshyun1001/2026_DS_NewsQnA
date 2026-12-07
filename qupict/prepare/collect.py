@@ -16,8 +16,7 @@
 
   검색어 단독("눈", "강남")은 검색하지 않는다. 뜻이 여러 개인 검색어를 그대로 최신순 검색하면
   그날 기사가 많은 쪽(날씨 눈, 지역 강남)이 결과를 채워 버려서, 사용자가 고른 의미의 기사가
-  상한(300건) 안에 잘 들어오지 않는다. (예전에는 검색어 단독도 섞어서 강남 → 방송인 강남 300건 중
-  100건이 "강남" 단독 검색 결과였다)
+  상한(300건) 안에 잘 들어오지 않는다.
   고른 의미에 연관어·별칭이 하나도 없을 때만 검색어 단독으로 검색한다 (결과가 0건이 되지 않게).
 
 ## 결과 섞기 (_interleave)
@@ -61,11 +60,8 @@ DEFAULT_MAX_ARTICLES = 100      # 대상 하나당 수집할 기사 수 상한 (
 SEARCH_PAGES = 3                # 검색어 하나당 최대 몇 쪽(1쪽 = 100건)까지 받을지. 기간 밖으로 나가면 일찍 멈춘다
 RELEVANCE_PAGES = 1             # 관련도순으로 받을 쪽수 (검색어당 상위 100건). 뒤쪽으로 갈수록 관련성이 떨어지고,
                                 #   관련도순은 일찍 멈출 수 없어 쪽수만큼 호출이 늘어난다
-# 네이버 검색 요청 하나를 기다리는 최대 시간(초). 예전에는 지정하지 않아 aiohttp 기본값 300초(5분)를 썼다.
-#   검색 요청(검색어 × 관련도순·최신순, 약 18개)은 모두 끝나야 1단계가 넘어가므로, 네이버가 한 요청에 답하지 않으면
-#   화면이 "[1단계] 검색어 → …"에서 5분 넘게 멈췄다 (실패 시 @retry로 3번까지 다시 보내서 최대 약 15분).
-#   정상일 때는 18개 전부 합쳐 약 0.8초. 10초면 멈춘 요청 하나가 최대 약 33초(10초 × 3번 + 쉬는 시간)만 붙잡고,
-#   그래도 실패하면 그 검색어만 빼고 나머지 결과로 계속한다 (search_news의 return_exceptions).
+# 네이버 검색 요청 하나를 기다리는 최대 시간(초). 지정하지 않으면 aiohttp 기본값 5분이라 1단계가 멈춘 것처럼 보인다.
+#   정상이면 검색 요청 전부 합쳐 1초 안쪽. 3번 다 실패하면 그 검색어만 빼고 계속한다 (search_news의 return_exceptions).
 SEARCH_TIMEOUT_SECONDS = 10
 MAX_RELATED_IN_QUERY = 8       # "검색어 + 연관어" 조합에 쓸 연관어 개수 (= 연관어 최대 개수, API 호출 수 = 이 값 + 별칭 수)
 
@@ -93,7 +89,7 @@ def build_search_terms(selected: SelectedSense) -> list[str]:
     if selected.sense.is_custom and selected.sense.aliases:
         # 직접 입력은 사용자의 설명이 기준이다. 대상이 여러 개를 묶은 것이면(예: "서울 소재 여자대학교" →
         # 이화여대, 숙명여대 …) 각각의 이름(별칭)으로 검색하고, "검색어 + 연관어"는 한 번만 섞는다.
-        # 연관어 조합을 다 넣으면 검색어 하나(서울여대)가 결과의 절반 가까이를 채웠다 (확인 2026-11-15).
+        # (연관어 조합을 다 넣으면 그 결과가 절반 가까이를 채운다)
         return unique_terms([*selected.sense.aliases, *combos[:1]]) or [query]
     return unique_terms([*combos, *selected.sense.aliases]) or [query]
 
@@ -246,8 +242,8 @@ _SELECTOR_CANDIDATES = [
     "#articleBody",
     "#article_body",
     "div.article_view",
-    "#news_body_area",                 # 프라임경제 (측정 2026-11-11: 본문 영역을 못 찾아 61자만 잡혔다)
-    "div.newsview div.content",        # bnt뉴스 (<p> 없이 div 안에 바로 본문이 있어서 예전에는 0자였다)
+    "#news_body_area",                 # 프라임경제
+    "div.newsview div.content",        # bnt뉴스 (<p> 없이 div 안에 바로 본문이 있다)
     "article",                      # 마지막 수단 (사이드바 기사 목록까지 잡힐 수 있음)
 ]
 
@@ -357,10 +353,8 @@ def _decode_html(raw: bytes, header_charset: str | None) -> str:
 
 
 # 기사 페이지 하나를 기다리는 최대 시간(초). 설정값(CRAWL_TIMEOUT_SECONDS, 기본 10초)이 더 짧으면 그 값을 쓴다.
-#   측정(2026-11-11, 기사 257건): 본문을 가져온 요청 중 가장 느린 것이 1.93초였다 (5초를 넘긴 성공 0건).
-#   crawl_articles는 모든 기사가 끝나야 끝나므로, 응답 없는 사이트 하나가 전체를 타임아웃만큼 붙잡는다
-#   (같은 기사 목록을 반복해 받을 때 가끔 한 건이 멈춰 전체가 1.3초 → 10.9초가 됐다). 5초면 그 손해가 절반.
-#   이미지 내려받기(download_images)는 파일이 커서 예전 설정값을 그대로 쓴다.
+#   정상 응답은 2초 안쪽이다. crawl_articles는 모든 기사가 끝나야 끝나서, 응답 없는 사이트 하나가 전체를 붙잡는다.
+#   이미지 내려받기(download_images)는 파일이 커서 CRAWL_TIMEOUT_SECONDS를 그대로 쓴다.
 CRAWL_PAGE_TIMEOUT_SECONDS = 5
 
 _lenient_ssl: ssl.SSLContext | None = None
@@ -369,11 +363,10 @@ _lenient_ssl: ssl.SSLContext | None = None
 def _lenient_ssl_context() -> ssl.SSLContext:
     """인증서 검사를 하지 않고 오래된 암호화 방식도 받아 주는 연결 설정. 보안 연결이 실패한 사이트에만 쓴다.
 
-    측정(2026-11-11, 기사 257건): 실패 13건 중 7건이 보안 연결(SSL) 실패였다. 다시 받아도 똑같이 실패한다.
-      - 인증서 검증 실패 5건 (viva100 · kbmaeil · metroseoul): 사이트가 중간 인증서를 빼고 보내서
+    보안 연결 실패는 다시 받아도 똑같이 실패한다. 원인은 두 가지다.
+      - 인증서 검증 실패 (viva100 · kbmaeil · metroseoul): 사이트가 중간 인증서를 빼고 보내서
         파이썬이 검증하지 못한다 (브라우저는 빠진 인증서를 알아서 받아 오므로 문제없이 열린다).
-      - 연결 협상 실패 2건 (kbench): 사이트가 오래된 암호화 방식만 지원한다.
-    이 설정으로 받으면 7건 모두 본문을 가져온다.
+      - 연결 협상 실패 (kbench): 사이트가 오래된 암호화 방식만 지원한다.
 
     검사를 끄면 중간에서 누가 내용을 바꿔도 알 수 없다. 공개된 기사 본문만 읽고 비밀번호 같은 것을
     보내지 않으므로 감수한다. 처음부터 끄지 않고, 정상 연결이 실패했을 때만 쓴다.
@@ -412,18 +405,15 @@ async def _get_html(session: aiohttp.ClientSession, url: str) -> str | None:
 # ---------------------------------------------------------------------------
 # HTML 해석을 여러 프로세스에서
 #
-# 측정(2026-11-10, 기사 91건): 크롤링 시간의 대부분은 네트워크가 아니라 BeautifulSoup 해석이다
-#   (한 건 평균 77ms, 91건 합 7.0초. 다운로드는 동시에 되므로 2~3초면 끝남).
-# 파이썬은 한 프로세스 안에서 계산을 한 번에 하나만 하므로(GIL) 스레드로 옮기면 오히려 느려졌다
-#   (측정: 7.0초 → 12.1초). 그래서 프로세스 여러 개(CPU 코어)에 나눠 해석한다.
-# 해석 함수(parse_article_html)는 그대로라 결과는 예전과 같다.
+# 크롤링 시간의 대부분은 네트워크가 아니라 BeautifulSoup 해석이다. 파이썬은 한 프로세스 안에서 계산을
+#   한 번에 하나만 하므로(GIL) 스레드로는 오히려 느려져서, 프로세스 여러 개(CPU 코어)에 나눠 해석한다.
 #
 # 주의: Windows는 새 프로세스가 실행 파일을 다시 읽는다. crawl_articles를 부르는 실행 파일은
 #   if __name__ == "__main__": 안에서 실행해야 한다 (run.py · admin.py · evaluate.py는 이미 그렇다).
-#   프로세스를 못 쓰는 상황이면 자동으로 예전처럼 이 프로세스에서 해석한다.
+#   프로세스를 못 쓰는 상황이면 자동으로 이 프로세스에서 해석한다.
 # ---------------------------------------------------------------------------
 
-PARSE_PROCESSES = min(8, os.cpu_count() or 1)   # 0 또는 1이면 프로세스를 쓰지 않는다 (예전 방식)
+PARSE_PROCESSES = min(8, os.cpu_count() or 1)   # 0 또는 1이면 프로세스를 쓰지 않는다
 _parse_pool: ProcessPoolExecutor | None = None
 
 
@@ -466,7 +456,7 @@ async def _parse_html(html: str) -> tuple[str, list[ArticleImage], str | None]:
         try:
             return await asyncio.get_running_loop().run_in_executor(pool, parse_article_html, html)
         except (BrokenProcessPool, RuntimeError):
-            _disable_parse_pool()       # 프로세스를 못 쓰면 이후로는 예전 방식으로
+            _disable_parse_pool()       # 프로세스를 못 쓰면 이후로는 이 프로세스에서
     return parse_article_html(html)
 
 
@@ -495,14 +485,10 @@ async def _fetch_and_parse(
     return None
 
 
-# 동시에 내려받는 기사 수. 측정(2026-11-10, 처음 받는 기사 100건): 10% 정도가 3초 넘게 걸린다
-#   (처음 접속하는 언론사 사이트의 주소 찾기·연결 재시도로 보임. 같은 기사를 두 번째 받으면 0.3초 안쪽).
-#   동시 8개면 느린 다운로드가 자리를 막아 나머지가 줄을 선다 → 24개로. 해석은 별도 프로세스라 부딪히지 않는다.
-# 측정(2026-11-11): 24개일 때 기사 한 건이 자리를 기다리는 시간(중앙 0.45초)이 다운로드(중앙 0.28초)보다 길었다.
-#   같은 기사 목록으로 비교: 100건은 차이가 오차 범위(1.2~1.7초), 257건은 24개 3.3~3.8초 → 64개 2.7~3.5초.
-#   한 사이트에 여는 연결 수(CRAWL_PER_HOST)는 그대로라 사이트 하나에 몰리지는 않는다.
+# 동시에 내려받는 기사 수. 처음 접속하는 사이트는 몇 초씩 걸리기도 해서, 적으면 느린 다운로드가 자리를 막는다.
+#   한 사이트에 여는 연결 수는 CRAWL_PER_HOST로 따로 막아서 사이트 하나에 몰리지는 않는다.
 CRAWL_CONCURRENCY = 64
-CRAWL_PER_HOST = 8          # 한 사이트에 동시에 여는 연결 수 (네이버 뉴스에는 예전과 같은 8개까지만)
+CRAWL_PER_HOST = 8          # 한 사이트에 동시에 여는 연결 수
 
 
 async def crawl_articles(metas: list[NewsMeta], concurrency: int = CRAWL_CONCURRENCY) -> list[Article]:
@@ -547,9 +533,8 @@ async def _download_one(
                     return False
                 if resp.content_length and resp.content_length > MAX_IMAGE_BYTES:
                     return False
-                # 끝까지 조각조각 읽는다. 예전 resp.content.read(n)은 "n바이트까지 전부"가 아니라
-                # "지금 도착해 있는 만큼(n 이하)"만 돌려줘서, 큰 이미지가 중간에 잘린 채 저장됐다
-                # (측정: 1200×995 JPEG가 16KB로 잘림 → OCR·이미지 해석 실패).
+                # 끝까지 조각조각 읽는다. resp.content.read(n)은 "n바이트까지 전부"가 아니라
+                # "지금 도착해 있는 만큼(n 이하)"만 돌려줘서 큰 이미지가 중간에 잘린다.
                 parts, size = [], 0
                 async for part in resp.content.iter_chunked(64 * 1024):
                     size += len(part)

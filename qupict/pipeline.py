@@ -167,9 +167,8 @@ class PendingWork:
 def count_pending(topic_id: int, statuses: tuple[str, ...] = ("관련", "보류")) -> PendingWork:
     """판정·인덱싱할 기사가 남았는지 개수만 센다 (DB 조회 1번: topic 연결 문서만 읽고 기사 본문은 안 읽는다).
 
-    filter_topic · index_topic은 할 일이 0건이어도 topic 기사 전체(임베딩 포함)를 불러와서
-    각각 1.5초 안팎이 걸렸다 (측정 2026-11-14, 방송인 강남 기사 55건). 같은 검색어를 다시 준비할 때는
-    대부분 새 기사가 없으므로, 먼저 세어 보고 0건인 단계는 부르지 않는다 (run.prepare_topic).
+    filter_topic · index_topic은 할 일이 0건이어도 topic 기사 전체(임베딩 포함)를 불러와서 1초 넘게 걸린다.
+    같은 검색어를 다시 준비할 때는 대부분 새 기사가 없으므로, 먼저 세어 보고 0건인 단계는 부르지 않는다 (run.prepare_topic).
     statuses는 indexing.INDEX_STATUSES와 같게 둔다."""
     return PendingWork(*db.count_pending(topic_id, statuses))
 

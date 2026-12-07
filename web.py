@@ -11,7 +11,7 @@ QuPicT 웹 서비스: run.py의 질문 서비스를 브라우저 화면으로 �
     3) 진행 상황 보기               → GET  /api/jobs/{id}     단계별 로그를 몇 초마다 확인
        많이 보도된 기사 Top 5       → (같은 응답의 hot_articles) 준비 완료 뒤, 중복이 많이 묶인 기사 한 줄 요약 · 링크
     4) 질문하기                     → POST /api/ask/stream    [5단계] 검색 · 답변 (만들어지는 대로 한 줄씩 보냄)
-                                       POST /api/ask           같은 답변을 다 만든 뒤 한 번에 (예전 방식)
+                                       POST /api/ask           같은 답변을 다 만든 뒤 한 번에
 
 준비하는 동안에도 질문 칸이 열려 있다 (DB 버전).
     - 이 검색어 · 의미로 예전에 DB에 저장해 둔 기사가 있으면: 준비를 시작하는 동시에 그 기사로 먼저 답한다 (_open_from_db).
@@ -68,7 +68,7 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 @app.middleware("http")
 async def _always_check_for_new_screen(request, call_next):
     """화면 파일(/, /static/…)은 브라우저가 쓸 때마다 새 버전이 있는지 서버에 물어보게 한다 (Cache-Control: no-cache).
-    없으면 브라우저가 예전 app.js · style.css · 로고를 한동안 그대로 써서, 배포한 수정이 바로 보이지 않았다.
+    없으면 브라우저가 이전 app.js · style.css · 로고를 한동안 그대로 써서, 배포한 수정이 바로 보이지 않는다.
     바뀐 게 없으면 서버는 "그대로"(304)만 답하므로 파일을 다시 받지 않는다 → 느려지지 않는다."""
     response = await call_next(request)
     if request.url.path == "/" or request.url.path.startswith("/static/"):
@@ -437,7 +437,7 @@ def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: 
 
             # 같은 검색어 · 의미를 다른 사용자가 준비하는 중이면 (_topic_lock):
             #   끝나기를 기다렸다가 그 결과를 그대로 쓴다 → 같은 기사를 다시 수집 · 판정 · 임베딩하지 않고, 거의 같이 끝난다.
-            #   (다시 수집하면 그새 네이버 결과가 조금 바뀌어 몇 건을 또 판정하느라 10초 넘게 더 걸렸다. 측정: 3명 동시 25 · 38 · 40초)
+            #   (다시 수집하면 그새 바뀐 네이버 결과 몇 건을 또 판정하느라 10초 넘게 더 걸린다)
             #   단, 그 준비가 이번 요청보다 짧은 기간 · 적은 기사 수였으면 이어서 직접 준비한다.
             key = _topic_key(selected)
             topic_lock = _topic_lock(selected)
@@ -484,7 +484,7 @@ def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: 
 
     # 준비 완료 뒤: 많이 보도된 기사 Top 5 (중복이 많이 묶인 대표 기사 + 한 줄 요약. LLM 없이 묶음이 공통으로 쓴 문장을 고른다).
     # 다른 스레드에서 따로 돌린다 → 질문은 Top 5를 기다리지 않는다.
-    # (Top 5 요약은 형태소 분석이라 CPU를 많이 써서, 여러 사용자가 몰리면 10초 넘게 걸린다. 측정: 3명 동시 약 12초)
+    # (Top 5 요약은 형태소 분석이라 CPU를 많이 써서, 여러 사용자가 몰리면 10초 넘게 걸린다)
     # 실패해도 질문 답변에는 영향이 없다.
     def make_hot() -> None:
         try:
@@ -619,7 +619,7 @@ def _get_session(session_id: str) -> Session:
 
 @app.post("/api/ask")
 def ask(req: AskRequest) -> dict:
-    """답변을 다 만든 뒤 한 번에 돌려준다 (예전 방식. 화면은 /api/ask/stream을 쓴다).
+    """답변을 다 만든 뒤 한 번에 돌려준다 (화면은 /api/ask/stream을 쓴다).
     먼저 답하는 중에 근거가 DB에 없으면 {"wait": true, …}: 새 기사 저장이 끝난 뒤 다시 물으면 답한다."""
     session = _get_session(req.session_id)
     basis = _basis_payload(session)

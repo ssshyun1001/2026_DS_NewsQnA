@@ -228,7 +228,7 @@ def _run_answer_chain(question: str, context: str, on_token: Callable[[str], Non
 
     스트리밍은 "다 만들어진 뒤 한 번에" 대신 "만들어지는 대로" 받는 것뿐이라 완성된 답변 글은 같다.
     사용자는 첫 글자를 훨씬 빨리 본다 (전체 시간은 거의 같음).
-    스트리밍 연결이 첫 조각 전에 실패하면 예전처럼 한 번에 받는다.
+    스트리밍 연결이 첫 조각 전에 실패하면 스트리밍 없이 한 번에 받는다.
     """
     chain = _get_chain()
     inputs = {"question": question, "context": context, "subject": subject or NO_SUBJECT,

@@ -82,6 +82,49 @@
 - **문서**: 이 로그의 예전 항목도 파일 경로는 새 위치로 바꿈(링크가 깨지지 않게). STRUCTURE.md는 폴더 구조 부분만 `evaluation/` 기준으로 고침 (나머지 정리는 DISCUSSION B-2)
 - 확인: `python tests/run_offline.py` 18묶음 통과, 실험 스크립트 7개 · `evaluate.py`를 `--help`로 직접 실행, 기본 경로(질문 세트 · 정답 라벨 · LLM 캐시 · 결과 폴더)가 모두 있는 파일을 가리킴
 
+### 코드 주석 정리: 개발 기록은 이 로그로
+
+코드 주석에는 **지금 동작과 그 이유**만 남기고, 측정값 · 날짜 · "예전에는…" 같은 경과는 아래로 옮김. 동작은 바뀌지 않음 (주석 · docstring만 수정, 14개 파일 약 120줄 → 100줄).
+
+- **지운 종류**
+  - 측정 경과 ("측정 2026-11-1X: …")와 바꾸기 전 값 ("4 → 8", "예전 0.2", "예전: 제한 없음 = 10분")
+  - 리팩터링 때 남긴 "결과는 예전과 같다" · "예전과 같은 묶음" 류의 보증 문구 (`indexing` · `filtering` · `llm` · `retrieval` · `collect`)
+  - `db.py`의 PostgreSQL 대조 ("예전 COALESCE", "예전 ON CONFLICT DO NOTHING", "예전 ORDER BY … NULLS LAST", "예전 UPDATE", 맨 위 "예전 PostgreSQL 테이블 → Firestore")
+  - "(예전 방식)" 꼬리표 (`web.py` `/api/ask`, `run.py` 메모리 버전, `collect.py` 해석 프로세스)
+- **남긴 것**: 옛 환경변수 호환(`DEDUP_SIMILARITY_THRESHOLD`, `DESCRIBE_IMAGES=1`), SSL 검사를 끄는 이유, `resp.content.read(n)`가 이미지를 자르는 문제, Windows `__main__` 주의, 정규식 예시 문장, `bm25.py`의 실험 결과 표(서비스가 Hybrid를 쓰는 근거)
+- **아직 그대로**: 사람 · 결정 경위(`web.py` "교수님 피드백", `run.py` "팀 결정(2026-11-13)"), `retrieval.py`의 HyDE · Multi-Query 설명, `filtering.llm_verify`의 항상 빈 두 번째 반환값. 따로 정리할 항목
+
+주석에서 옮긴 기록 (측정 날짜순):
+
+| 날짜 | 위치 | 기록 |
+| --- | --- | --- |
+| 11-09 | `collect` 검색어 단독 | 검색어 단독도 섞던 때 강남 → 방송인 강남 300건 중 100건이 "강남" 단독 검색 결과 |
+| 11-10 | `config.image_text` | "삼성" 기사 100건: LLM 이미지 설명(vlm) 39장에 60초 = 준비 시간 89초 중 67% |
+| 11-10 | `indexing.IMAGE_CONCURRENCY` | 이미지 설명 8장 22초. 기다림이 대부분이라 동시 요청 4 → 8 |
+| 11-10 | `collect` HTML 해석 | 기사 91건: BeautifulSoup 해석 한 건 평균 77ms, 합 7.0초 (다운로드는 동시라 2~3초). 스레드로 옮기면 7.0 → 12.1초로 느려져서 프로세스로 나눔 |
+| 11-10 | `collect.CRAWL_CONCURRENCY` | 처음 받는 기사 100건 중 10% 정도가 3초 넘게 걸림 (처음 접속하는 사이트, 두 번째는 0.3초 안쪽). 동시 8개면 느린 다운로드가 자리를 막아서 24개로 |
+| 11-10 | `indexing.build_article_chunks` | 기사마다 임베딩 요청을 차례로 → 동시에. 모든 청크를 한 요청에 몰면 값이 최대 0.004 달라져서 기사 단위 묶음 유지 |
+| 11-10 | `filtering` | LLM 동시 요청 4 → 8. 판정 3조회를 동시에 (DB 연결 1.6초씩 3번 → 한 번 정도). LLM 판정에서 보류는 한 번도 나오지 않아 없앰 |
+| 11-11 | `collect.CRAWL_CONCURRENCY` | 24개일 때 자리 기다림(중앙 0.45초)이 다운로드(중앙 0.28초)보다 김. 257건: 24개 3.3~3.8초 → 64개 2.7~3.5초 (100건은 오차 범위) |
+| 11-11 | `collect.CRAWL_PAGE_TIMEOUT_SECONDS` | 기사 257건: 본문을 가져온 요청 중 가장 느린 것 1.93초. 가끔 한 건이 멈춰 전체가 1.3 → 10.9초가 되어 페이지 제한 시간 5초 |
+| 11-11 | `collect._lenient_ssl_context` | 257건 중 실패 13건, 그중 7건이 SSL (인증서 검증 5건, 연결 협상 2건). 느슨한 설정으로 7건 모두 본문을 가져옴 |
+| 11-11 | `collect` 본문 선택자 | 프라임경제는 본문 영역을 못 찾아 61자만, bnt뉴스는 0자였음 → 선택자 추가 |
+| 11-11 | `collect.download_images` | `resp.content.read(n)`으로 1200×995 JPEG가 16KB로 잘려 OCR · 이미지 해석 실패 → 끝까지 나눠 읽도록 |
+| 11-11 | `config.llm_timeout_seconds` | 제한이 없을 때(10분 × 3번) 동시 8개 임베딩 40건 중 1~2건이 답 없어 준비가 수십 분 멈춤. 정상 응답: 임베딩 0.7~4.6초(100건 한 요청이 가장 김), LLM 판정(8건) 2~3초, 짧은 질문 1초 안팎 → 15초 (최장 정상 응답의 약 3배, 3번 실패 시 약 46초) |
+| 11-13 | `config.relevance_similarity_threshold` | 0.2 → 0.5 (팀 결정). 방송인 강남 질문에서 관련 청크 유사도 0.48~0.70 |
+| 11-14 | `collect.SEARCH_TIMEOUT_SECONDS` | 정상이면 검색 요청 18개 합 약 0.8초. 10초면 멈춘 요청 하나가 최대 약 33초만 붙잡음 (멈춤 경위는 11-14 "1단계 멈춤 수정") |
+| 11-14 | `retrieval.with_subject` | 방송인 강남, HyDE 없이: "최근 근황은?" 0.24 → "강남 최근 근황은?" 0.52, "와이프가 누군데?" 0.26 → 0.37 |
+| 11-14 | `retrieval.search_topic` | 이전 대화가 있을 때 검색어를 붙이면 HyDE · 변형 질문이 "강남의 직업"으로 바꿔 써서 빗나감 |
+| 11-14 | `pipeline.count_pending` | 할 일 0건이어도 `filter_topic` · `index_topic`이 topic 전체를 불러와 각각 1.5초 안팎 (방송인 강남 55건) |
+| 11-14 | `hot.MAX_SENTENCE_CHARS` | 애플 · 강남 · 당근 · 서울여대 Top 5 후보: 첫 문장 대부분 120자, 긴 것 160자. 150자로 두었더니 "조승래 … 세미나를 연다."가 빠져서 180 |
+| 11-14 | `hot.LENGTH_PENALTY` | 당근 1위 묶음: 0.5(√)면 "거래완료 건수는 약 2.7배 증가했다."(주어 없음), 0.3이면 "모델 Y의 문의자 수는 … 2.9배 늘었다." |
+| 11-14 | `hot._CAPTION_RE` | "©" 문장을 통째로 빼던 때, 당근 1위 묶음에서 리드(점수 5.60, 가장 높음)가 빠지고 세 번째 문장이 뽑힘 |
+| 11-14 | `hot._SENTENCE_END_SPLIT_RE` | 서울여대 3위 묶음: 리드가 꺾쇠 제목과 묶여 "~다."로 끝나지 않아 빠지고 "조 의원이 주최하고 …"가 뽑힘 |
+| 11-15 | `collect` 직접 입력 의미 | 연관어 조합을 다 넣으면 서울여대 검색 결과가 절반 가까이를 채움 → 한 번만 섞음 |
+| 11-15 | `sense.CUSTOM_NAME_MAX_CHARS` | LLM이 줄인 이름 "서울여자대학교"가 LLM 후보와 같아져 topic 9의 수집 · 판정과 기준을 덮어씀 → 사용자가 쓴 설명을 이름으로 |
+| 11-16 | `web.py` 같은 topic 준비 대기 | 3명이 동시에 같은 대상을 준비할 때 각자 다시 수집하면 25 · 38 · 40초 → 먼저 시작한 준비를 기다림 |
+| 11-16 | `web.py` Top 5 | 3명 동시 Top 5 요약 약 12초 → 별도 스레드로 |
+
 ## 2026-12-06: 코드 정리 (`docs/CLEANUP.md` 2~4번)
 
 - **지운 코드**: `web.py`의 안 쓰는 `when` 변수, `db.close_pool()`, `ocr.uses_gpu()`, 테스트만 쓰던 `db.save_image_description` · `db.save_chunks`(테스트는 `save_image_descriptions` · `save_chunks_many`로 바꿈), `requirements.txt`의 `pyyaml`

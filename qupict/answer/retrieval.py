@@ -14,10 +14,9 @@
   3) 합치기             같은 청크는 여러 검색 문장 중 가장 높은 유사도를 쓴다 (max-pooling)
   4) 기준 미달 버리기   유사도가 RELEVANCE_SIMILARITY_THRESHOLD 미만이면 벡터 쪽 후보에서 뺀다
   5) 키워드 검색        같은 조건의 청크에서 질문 키워드로 BM25 점수 상위 청크 (qupict/answer/bm25.py)
-  6) RRF로 합치기       벡터 순위 + BM25 순위 → 상위 k개 (use_hybrid=False면 4)까지만, 예전 방식)
+  6) RRF로 합치기       벡터 순위 + BM25 순위 → 상위 k개 (use_hybrid=False면 4)까지만)
 
-  기사 전체가 아니라 약 500자 청크를 찾으므로, 답변에 넣는 글이 훨씬 짧아진다
-  (예전: 기사 최대 10건 × 6,000자 → 지금: 청크 5개 × 약 500자). 답변 LLM 비용도 그만큼 준다.
+  기사 전체가 아니라 약 500자 청크를 찾으므로, 답변에 넣는 글이 짧고 답변 LLM 비용도 그만큼 준다.
 
 ## 검색 문장 늘리기 (기존 설명)
 
@@ -157,11 +156,7 @@ def with_subject(question: str, selected: SelectedSense) -> str:
     """검색에 쓸 질문 문장. 질문에 검색어(또는 별칭)가 없으면 앞에 검색어를 붙인다 (LLM 없이).
     예: 검색어 "강남" + "최근 근황은?" → "강남 최근 근황은?"
 
-    "와이프가 누군데?"처럼 주어가 빠진 질문은 그대로 임베딩하면 기사 문장과 멀다.
-    측정(2026-11-14, 방송인 강남 · HyDE 없이 질문만 검색): 가장 가까운 청크 유사도
-      "최근 근황은?" 0.24 → "강남 최근 근황은?" 0.52 (기준 0.5를 넘어 근거가 생김)
-      "와이프가 누군데?" 0.26 → "강남 와이프가 누군데?" 0.37
-    HyDE · Multi-Query(LLM)가 주제 맥락으로 이 일을 대신 해 주지만, LLM이 실패하거나 끈 경우에도 빗나가지 않게 한다."""
+    "와이프가 누군데?"처럼 주어가 빠진 질문은 그대로 임베딩하면 기사 문장과 멀어 유사도 기준을 넘지 못한다."""
     if any(term in question for term in [*selected.match_terms, selected.subject_name]):
         return question
     return f"{selected.subject_name} {question}"     # 직접 입력이면 사용자가 설명한 대상 이름
@@ -172,8 +167,6 @@ def build_search_texts(question: str, context: str, use_hyde: bool = True,
     """검색에 쓸 문장 목록: [원 질문(+HyDE 가상 문장), 변형 질문 …]
 
     HyDE와 Multi-Query는 서로의 결과가 필요 없으므로 두 LLM 호출을 동시에 보낸다.
-    (예전: HyDE가 끝나야 Multi-Query 시작 → 두 호출 시간의 합. 지금: 둘 중 긴 쪽만큼)
-    결과 목록과 순서는 예전과 같다.
     """
     if not use_multi_query:
         with timing.timed("HyDE 가상 문장(LLM)" if use_hyde else "HyDE 끔"):
@@ -209,7 +202,7 @@ def search_topic(
     서비스(web.py · run.py) = Hybrid만 (실험 exp_b_hyde_hybrid의 "hybrid"가 가장 좋았음, qupict/answer/bm25.py 참고):
       질문 그대로 벡터 검색(유사도 기준값 통과 청크) + 키워드 검색(BM25)을 RRF로 합쳐 상위 k개.
       검색에 LLM을 쓰지 않는다 (HyDE · Multi-Query 끔).
-      use_hybrid=False면 예전처럼 벡터 검색만 (유사도 높은 순). 실험 B는 방식을 직접 넘긴다.
+      use_hybrid=False면 벡터 검색만 (유사도 높은 순). 실험 B는 방식을 직접 넘긴다.
 
     use_hyde · use_multi_query: 서비스에서는 끔. 실험 비교(exp_b_retrieval · exp_b_hyde_hybrid)용으로만 남겨 둠
               (HyDE는 hybrid에 더해도 나아지지 않고 1.4초 느렸다, Multi-Query는 시간 대비 효과가 작았다)
@@ -222,7 +215,7 @@ def search_topic(
     if history:
         context += f"\n이전 대화 (질문의 '그', '그 사람' 등이 가리키는 대상을 찾는 데 쓸 것):\n{history}"
         # 이전 대화가 있으면 검색어를 붙이지 않는다: "그 사람 직업은?"(앞 답변의 이상화)에 "강남"을 붙이면
-        # HyDE · 변형 질문이 "강남의 직업"으로 바꿔 써서 빗나갔다 (측정 2026-11-14). 가리키는 대상은 이전 대화로 찾게 둔다
+        # HyDE · 변형 질문이 "강남의 직업"으로 바꿔 써서 빗나간다. 가리키는 대상은 이전 대화로 찾게 둔다
         search_question = question
     else:
         search_question = with_subject(question, selected)
@@ -292,8 +285,7 @@ def search_vectors(topic_id: int, vectors: list[list[float]], per_vector: int,
     같은 청크가 여러 문장에서 나오면 가장 높은 유사도를 쓴다 (max-pooling).
     search_topic과 유사도 확인 도구(evaluation/retrieval/similarity.py)가 같이 쓴다.
 
-    문장마다 DB 검색(find_nearest 1번)을 동시에 보낸다. 합치는 순서는 예전과 같아서
-    (문장 순서대로) 결과도 같다.
+    문장마다 DB 검색(find_nearest 1번)을 동시에 보내고, 문장 순서대로 합친다.
     """
     from qupict.core import db
 

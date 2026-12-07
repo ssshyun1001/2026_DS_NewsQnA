@@ -71,7 +71,7 @@ def get_chat_model(temperature: float = 0) -> ChatOpenAI:
         api_key=settings.openai_api_key,
         base_url=_base_url(),
         temperature=temperature,
-        timeout=settings.llm_timeout_seconds,     # 답이 없으면 끊는다 (예전: 제한 없음 = 10분)
+        timeout=settings.llm_timeout_seconds,     # 답이 없으면 끊는다 (지정하지 않으면 10분)
         max_retries=MAX_RETRIES,
     )
 
@@ -93,9 +93,8 @@ async def aembed_in_batches(embeddings, texts: list[str], batch_size: int = EMBE
     """texts를 batch_size개씩 나눠 임베딩 요청을 동시에 보낸다. 결과는 texts 순서 그대로.
 
     langchain의 aembed_documents도 chunk_size(=EMBED_BATCH_SIZE)개씩 나누지만, 나눈 요청을 하나씩 차례로 보낸다.
-    여기서는 같은 크기·같은 순서로 나눈 요청을 한꺼번에 보낸다.
-    → 요청마다 들어가는 글 묶음이 예전과 같아서 임베딩 값도 같다 (임베딩 API는 같이 보낸 글이 달라지면
-      값이 아주 조금 달라진다). 요청당 크기(게이트웨이 한도)도 그대로고, 기다림만 준다.
+    여기서는 같은 크기·같은 순서로 나눈 요청을 한꺼번에 보낸다. 묶음이 같아서 임베딩 값도 같다
+    (임베딩 API는 같이 보낸 글이 달라지면 값이 아주 조금 달라진다).
     """
     if not texts:
         return []
@@ -115,7 +114,7 @@ def _new_embeddings() -> OpenAIEmbeddings:
         api_key=settings.openai_api_key,
         base_url=_base_url(),
         chunk_size=EMBED_BATCH_SIZE,
-        timeout=settings.embed_timeout_seconds,   # 답이 없으면 끊는다 (예전: 제한 없음 = 10분)
+        timeout=settings.embed_timeout_seconds,   # 답이 없으면 끊는다 (지정하지 않으면 10분)
         max_retries=MAX_RETRIES,
     )
 

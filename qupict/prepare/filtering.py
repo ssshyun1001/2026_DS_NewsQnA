@@ -37,7 +37,7 @@
   LLM에게 고른 의미(정의·별칭·연관어)와 고르지 않은 의미들을 함께 보여 주고 대조하게 한다.
     관련  찾는 대상이 기사의 주요 소재다
     무관  다른 의미의 기사이거나, 찾는 대상이 스쳐 지나가듯 언급만 된다
-    보류 없음: 애매해도 관련 / 무관 중 더 가까운 쪽으로 반드시 판정한다 (예전에는 보류가 있었지만 한 번도 나오지 않았다)
+    보류 없음: 애매해도 관련 / 무관 중 더 가까운 쪽으로 반드시 판정한다
   LLM이 답하지 못한 기사는 판정하지 않고 남겨 둔다 (DB 버전은 다음 실행 때 다시 시도).
 """
 from __future__ import annotations
@@ -59,8 +59,7 @@ from qupict.core.schemas import Article, SelectedSense
 
 RULE_REJECT_SCORE = -2          # 규칙 점수가 이 값 이하면 '무관' (정답 라벨이 생기면 실험으로 조정)
 LLM_BATCH_SIZE = 8              # LLM 한 번에 판정할 기사 수
-# 동시에 보내는 LLM 요청 수 (게이트웨이 한도: 60초 120회). 4 → 8: 기사 100건이면 요청 13번 안팎이라
-# 8개씩 보내도 1분에 수십 번 수준. 배치 나누는 방식은 그대로라 각 요청의 입력(= 판정 결과)은 예전과 같다.
+# 동시에 보내는 LLM 요청 수 (게이트웨이 한도: 60초 120회). 기사 100건이면 요청 13번 안팎이라 한도 안쪽이다.
 LLM_CONCURRENCY = 8
 LLM_BODY_CHARS = 800            # LLM에 보여 줄 본문 앞부분 길이
 EMBED_CHARS = 2000              # 기사 임베딩에 쓰는 본문 길이 (임베딩 입력 한도 안쪽, 비교에는 충분)
@@ -461,8 +460,8 @@ class _LLMVerdict(BaseModel):
     # 근거를 먼저 쓰고 그에 맞춰 판정하게 한다.
     index: int = Field(description="기사 번호")
     reason: str = Field(description="판단 근거 한 줄 (40자 이내, 근거가 된 단어나 내용)")
-    # 보류는 받지 않는다: 관련 / 무관 중 하나로 반드시 판정하게 한다 (실제로도 보류는 한 번도 나오지 않았다).
-    # DB·검색 쪽의 '보류'(STATUSES 등)는 예전 판정 · 사람 라벨과 맞추려고 그대로 둔다.
+    # 보류는 받지 않는다: 관련 / 무관 중 하나로 반드시 판정하게 한다.
+    # DB·검색 쪽의 '보류'(STATUSES 등)는 DB에 남은 판정 · 사람 라벨에 쓰여서 그대로 둔다.
     status: Literal["관련", "무관"] = Field(description="위 근거에 따른 판정")
 
 
@@ -659,7 +658,7 @@ async def filter_topic(
     with timing.timed("판정할 기사 불러오기(DB)") as t:
         if redo:
             await asyncio.to_thread(db.reset_topic_filter, topic_id)
-        # 세 조회는 서로 상관없어서 동시에 한다 (DB 연결 1.6초씩 3번 → 한 번 정도). 읽는 내용은 예전과 같다
+        # 세 조회는 서로 상관없어서 동시에 한다
         new, existing, keep = await asyncio.to_thread(
             run_parallel,
             lambda: db.get_topic_articles(topic_id, period_days=period_days, unjudged_only=True),
@@ -676,8 +675,8 @@ async def filter_topic(
     missing = [a for a in new + existing if a.embedding is None]   # 임베딩을 새로 계산할 기사
     with timing.timed("기사 임베딩(기존 · 새, 동시)") as t:
         t.note = f"{len(missing)}건 계산"
-        # 예전처럼 기존 기사 / 새 기사를 따로 요청하되(같은 요청 묶음 → 같은 임베딩 값) 두 요청을 동시에 보낸다.
-        # 한 요청으로 합치면 묶음이 달라져 값이 아주 조금 달라질 수 있다 (indexing.build_article_chunks 참고)
+        # 기존 기사 / 새 기사를 따로 요청해 동시에 보낸다. 한 요청으로 합치면 묶음이 달라져
+        # 임베딩 값이 아주 조금 달라질 수 있다 (indexing.build_article_chunks 참고)
         await asyncio.gather(embed_articles(existing), embed_articles(new))
     outcome = await filter_articles(new, selected, existing, keep=keep)
     with timing.timed("판정 저장(DB, 동시)"):

@@ -4,7 +4,7 @@ DB 저장·조회 (Google Cloud Firestore + 벡터 검색)
 파이프라인 코드는 기사 id 대신 link(언론사 원문 주소)로 기사를 가리킨다.
 기사 문서 id는 link의 해시(article_key)라서 link만 알면 바로 문서를 찾는다. 키는 이 파일 안에서만 다룬다.
 
-컬렉션 (예전 PostgreSQL 테이블 → Firestore)
+컬렉션
   query_senses/{hash(검색어, 이름)}     [0단계] 검색어별 의미 후보 (같은 검색어 + 이름은 문서 하나)
   topics/{정수 id}                       수집 대상 = 검색어 + 고른 의미. 번호는 counters/topics에서 발급
   topic_keys/{hash(검색어, 의미 이름)}   (검색어, 의미 이름) → topic id. 같은 topic이 두 번 생기지 않게 막는다
@@ -227,7 +227,7 @@ class _Writes:
 
 
 def _sort_newest(rows: list, date_of: Callable, tie: Callable) -> list:
-    """발행일 최신순, 발행일 없는 것은 맨 뒤 (예전 ORDER BY pub_date DESC NULLS LAST)."""
+    """발행일 최신순, 발행일 없는 것은 맨 뒤."""
     return sorted(rows, key=lambda r: (date_of(r) is None, -(date_of(r).timestamp() if date_of(r) else 0), tie(r)))
 
 
@@ -289,7 +289,7 @@ def record_sense_use(query: str, sense: Sense, includes: Iterable[str] = ()) -> 
             elif doc.get("is_custom"):
                 doc.update(definition=sense.definition, aliases=list(sense.aliases),
                            related_terms=list(sense.related_terms), includes=includes)
-        if doc is None:          # 저장된 적 없는 LLM 후보 (예전 UPDATE가 아무 행도 못 찾은 경우와 같음)
+        if doc is None:          # 저장된 적 없는 LLM 후보면 아무것도 하지 않는다
             return
         doc["use_count"] = doc.get("use_count", 0) + 1
         doc["last_used_at"] = _now()
@@ -400,8 +400,8 @@ def link_known_articles(topic_id: int, metas: list[NewsMeta]) -> list[NewsMeta]:
 def save_articles(topic_id: int, articles: list[Article]) -> dict[str, str]:
     """기사·이미지를 저장하고 topic에 연결한다. 이미 있는 기사는 본문 등을 갱신한다. {link: article_key}를 돌려준다.
 
-    언론사 · 발행일 · 임베딩은 새 값이 있을 때만 바꾼다 (예전 COALESCE). 이미지 설명(llm_description)은 남긴다.
-    이미 이 topic에 연결된 기사는 연결(판정 등)을 그대로 둔다 (예전 ON CONFLICT DO NOTHING).
+    언론사 · 발행일 · 임베딩은 새 값이 있을 때만 바꾼다. 이미지 설명(llm_description)은 남긴다.
+    이미 이 topic에 연결된 기사는 연결(판정 등)을 그대로 둔다.
     """
     if not articles:
         return {}
@@ -714,7 +714,7 @@ def save_chunks_many(items: list[tuple[str, list[Chunk]]], model: Optional[str] 
     """여러 기사의 청크를 한 번에 통째로 교체 저장한다. items = [(기사 link, 청크 목록)]
 
     청크 문서에는 기사 제목 · 언론사 · 발행일(출처 표시와 기간 조건용)과 search_keys(검색 대상 topic · 판정)를
-    복사해 둔다. 예전보다 청크가 줄었으면 남는 청크 문서는 지운다. 기사의 chunk_count와 topic 연결의 chunked도 바꾼다.
+    복사해 둔다. 이전에 저장한 것보다 청크가 줄었으면 남는 청크 문서는 지운다. 기사의 chunk_count와 topic 연결의 chunked도 바꾼다.
     DB에 없는 기사가 있으면 아무것도 저장하지 않고 ValueError를 낸다.
     """
     if not items:

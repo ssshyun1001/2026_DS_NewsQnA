@@ -36,7 +36,7 @@ from qupict.core.schemas import Article, ArticleImage
 INDEX_STATUSES = ("관련", "보류")   # 질문 답변에 쓰는 판정 (run.py의 ANSWER_STATUSES와 같게)
 CHUNK_CHARS = 500                   # 청크 하나의 목표 길이 (한국어 기사 2~4문장)
 MAX_IMAGES_PER_ARTICLE = 2          # 기사당 설명할 이미지 수 (LLM 비용 상한)
-# 동시에 보내는 이미지 설명 요청 수. 4 → 8: 이미지 1장 설명에 수 초가 걸려서(측정: 8장 22초) 기다림이 대부분이다.
+# 동시에 보내는 이미지 설명 요청 수. 1장에 수 초가 걸려 대부분 기다리는 시간이라 여러 개를 같이 보낸다.
 # 게이트웨이 한도(60초 120회) 안쪽. 필터링 LLM 판정과는 단계가 달라 동시에 겹치지 않는다.
 IMAGE_CONCURRENCY = 8
 EMBED_CONCURRENCY = 8               # 청크 임베딩 요청(기사마다 1번)을 동시에 보내는 수
@@ -139,7 +139,7 @@ async def embed_chunks(title: str, chunks: list[str]) -> list[list[float]]:
     DB에는 청크 본문만 저장한다."""
     if not chunks:
         return []
-    # aembed_in_batches: 예전 aembed_documents와 같은 크기(100개)로 나눠 보내되, 서버 전체 동시 요청 상한(llm_slot)을 지킨다
+    # aembed_in_batches: 100개씩 나눠 보내되, 서버 전체 동시 요청 상한(llm_slot)을 지킨다
     return await aembed_in_batches(get_embeddings(), [f"{title}\n{c}" for c in chunks])
 
 
@@ -150,10 +150,9 @@ async def build_article_chunks(articles: list[Article],
     image_chunks: {기사 link: [(image_id, 이미지 청크 내용)]} (described_images 결과)
     청크가 하나도 없는 기사(본문·이미지 설명 모두 없음)는 결과에서 빠진다.
 
-    기사마다 임베딩 요청 1번(예전과 같은 묶음)을 동시에 EMBED_CONCURRENCY개씩 보낸다.
-    예전: 기사마다 요청 1번을 차례로 → 기사 수만큼 기다림.
-    모든 청크를 한 요청에 몰아 보내면 더 빠르지만, 임베딩 API는 한 요청에 같이 들어간 글이 달라지면
-    값이 아주 조금 달라진다 (측정: 최대 0.004). 결과를 예전과 똑같이 두려고 요청 묶음은 바꾸지 않았다.
+    기사마다 임베딩 요청 1번을 동시에 EMBED_CONCURRENCY개씩 보낸다.
+    모든 청크를 한 요청에 몰아 보내지 않는 이유: 임베딩 API는 한 요청에 같이 들어간 글이 달라지면
+    값이 아주 조금 달라져서, 기사 단위로 묶어야 언제 만들어도 같은 값이 나온다.
     """
     from qupict.core import db
 
@@ -257,7 +256,7 @@ async def _describe_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tu
         return set(), 0, 0
     # 이미 설명한 장수와 기사 제목은 서로 상관없는 DB 조회라 동시에 한다 (DB 연결 시간이 겹침)
     # 제목은 판정(statuses)을 통과한 기사에서만 찾는다: 설명할 이미지(todo)가 모두 그 기사들의 것이라
-    # 결과는 topic 전체 기사를 불러오던 예전과 같고, 불러오는 양(본문·임베딩)만 준다.
+    # topic 전체 기사를 불러오지 않아도 된다.
     described, judged = await asyncio.to_thread(
         run_parallel,
         lambda: described_images(list({i.article_link for i in todo})),
@@ -279,7 +278,7 @@ async def _describe_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tu
          for img in picked])
 
     ok = [(img, desc) for img, desc in zip(picked, descriptions) if desc is not None]
-    # 설명 저장은 모아서 한 번에 (예전: 이미지마다 연결 1번)
+    # 설명 저장은 모아서 한 번에
     await asyncio.to_thread(
         db.save_image_descriptions, [(img.image_id, desc) for img, desc in ok], settings.chat_model)
     changed = {img.article_link for img, _ in ok}
@@ -389,7 +388,7 @@ async def index_topic(
         built = await build_article_chunks(list(targets.values()), image_chunks)
         t.note = f"기사 {len(built)}건, 청크 {sum(len(c) for c in built.values())}개 (기사별 요청을 동시에)"
     with timing.timed("청크 저장(DB)") as t:
-        # 모든 기사의 청크를 모아서 한 번에 (예전: 기사마다 연결 1번 + 쿼리 3번)
+        # 모든 기사의 청크를 모아서 한 번에
         await asyncio.to_thread(db.save_chunks_many, list(built.items()))
         t.note = f"기사 {len(built)}건 (한 번에)"
     for chunks in built.values():
