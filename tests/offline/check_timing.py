@@ -1,11 +1,11 @@
 """
-단계별 시간 측정 (qupict/timing.py): 기록·들여쓰기·요약표, 꺼져 있을 때 아무것도 안 함, run.py --timing
+단계별 시간 측정 (qupict/utils/timing.py): 기록·들여쓰기·요약표, 꺼져 있을 때 아무것도 안 함, run.py --timing
 
 LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: python tests/run_offline.py
 """
 import asyncio, contextlib, io, sys, time
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import timing
+from qupict.utils import timing
 
 # 1) 꺼져 있으면(기본) 기록도 출력도 없다. t.note = ... 는 그대로 써도 에러가 나지 않는다
 timing.enable(False); timing.reset()

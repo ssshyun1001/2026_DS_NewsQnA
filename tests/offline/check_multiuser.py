@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 def check_kiwi_once() -> None:
     import kiwipiepy
-    from qupict import filtering
+    from qupict.prepare import filtering
 
     made = []
 
@@ -46,7 +46,7 @@ def check_kiwi_once() -> None:
 
 
 def check_embeddings_per_loop() -> None:
-    from qupict import llm
+    from qupict.core import llm
 
     llm._new_embeddings = lambda: object()            # 실제 클라이언트 대신 가짜 (만들어진 것끼리 구별만 하면 됨)
     llm._embeddings, llm._embeddings_by_loop = None, type(llm._embeddings_by_loop)()
@@ -66,7 +66,7 @@ def check_embeddings_per_loop() -> None:
 
 
 def check_llm_slot_limit() -> None:
-    from qupict import llm
+    from qupict.core import llm
 
     limit = 3
     llm._llm_slots = threading.BoundedSemaphore(limit)

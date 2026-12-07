@@ -44,8 +44,8 @@ if str(ROOT) not in sys.path:            # evaluation/filtering/ 안의 파일�
     sys.path.insert(0, str(ROOT))
 
 from evaluation.common import BinaryScores, print_table, save_results           # noqa: E402
-from qupict.filtering import LLM_BATCH_SIZE, llm_verify, rule_check, rule_verdict  # noqa: E402
-from qupict.schemas import Article, SelectedSense, Sense                          # noqa: E402
+from qupict.prepare.filtering import LLM_BATCH_SIZE, llm_verify, rule_check, rule_verdict  # noqa: E402
+from qupict.core.schemas import Article, SelectedSense, Sense                          # noqa: E402
 from evaluation.filtering.labeled_store import LABELED_DIR, load_entries                      # noqa: E402
 
 EVALSET_DIR = Path(__file__).resolve().parent
@@ -169,7 +169,7 @@ async def llm_statuses(group: Group, cache: dict) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 def _contains(article: Article, term: str) -> bool:
-    from qupict.filtering import _normalize
+    from qupict.prepare.filtering import _normalize
     t = _normalize(term)
     return bool(t) and t in _normalize(f"{article.title} {article.content}")
 
@@ -260,7 +260,7 @@ def main(query: str | None = None, path: Path = LABELED_SET_PATH) -> None:
 
 
 if __name__ == "__main__":
-    from qupict.cli import setup_console
+    from qupict.utils.cli import setup_console
     setup_console()          # asyncio.run 전에 (Windows 루프 설정)
     parser = argparse.ArgumentParser(prog="python evaluation/filtering/exp_a_filtering.py",
                                      description="실험 A: 정답 JSON으로 필터링 방법 비교")

@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Iterable, Optional
 
-from qupict.schemas import Article
+from qupict.core.schemas import Article
 
 TOP_N = 5
 ANSWER_STATUSES = ("관련", "보류")     # 질문 답변에 쓰는 기사와 같은 판정만 (다른 의미의 기사는 보여 주지 않는다)
@@ -97,7 +97,7 @@ def top_duplicated_db(topic_id: int, period_days: Optional[int] = None, limit: i
     period_days: 대표 기사 발행일이 최근 며칠 이내인 것만 (질문 검색과 같은 기간).
     묶인 기사들의 제목 · 본문(members, 한 줄 요약용)과 링크 · 언론사 · 날짜(similar, 화면 목록용)도
     함께 가져온다 (db.duplicate_groups)."""
-    from qupict import db
+    from qupict.core import db
 
     return [HotArticle(title=g.representative.title, link=g.representative.link, press=g.representative.press,
                        pub_date=g.representative.pub_date, description=g.representative.description or "",
@@ -163,7 +163,7 @@ SPLIT_CHARS_PER_SENTENCE = 250
 def _sentences(text: str, n: int) -> list[str]:
     """본문 앞 n문장. Kiwi 문장 분리기로 나눈다: 따옴표 안의 "!" "?"("'장한, 나!' 특집으로 꾸며졌다.")에서
     끊지 않는다 (마침표 기준으로 나누면 "…누가 밥 살까?"처럼 문장 중간이 잘렸다)."""
-    from qupict.filtering import get_kiwi
+    from qupict.prepare.filtering import get_kiwi
 
     if not (text or "").strip():
         return []
@@ -194,7 +194,7 @@ def candidate_sentences(content: str) -> list[str]:
 def _words(text: str) -> dict[str, float]:
     """명사 → 품사 가중치 (같은 단어는 한 번만, 영문은 소문자로, 한 글자는 뺀다).
     filtering.extract_nouns와 같은 Kiwi · 같은 규칙에 일반명사(NNG)만 더한 것."""
-    from qupict.filtering import get_kiwi
+    from qupict.prepare.filtering import get_kiwi
 
     weights: dict[str, float] = {}
     for t in get_kiwi().tokenize(text or ""):

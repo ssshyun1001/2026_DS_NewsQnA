@@ -48,10 +48,10 @@ import aiohttp
 from bs4 import BeautifulSoup, Tag, UnicodeDammit
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from qupict import timing
-from qupict.concurrency import timed_call
-from qupict.config import settings
-from qupict.schemas import Article, ArticleImage, NewsMeta, SelectedSense, unique_terms
+from qupict.utils import timing
+from qupict.utils.concurrency import timed_call
+from qupict.core.config import settings
+from qupict.core.schemas import Article, ArticleImage, NewsMeta, SelectedSense, unique_terms
 
 _NAVER_NEWS_URL = "https://naverapihub.apigw.ntruss.com/search/v1/news"
 _TAG_RE = re.compile(r"<.*?>")
@@ -616,13 +616,13 @@ async def collect_to_db(
     크롤링하지 않고 topic에 연결만 한다. DB에 없는 기사(주로 지난 수집 이후 새로 나온 기사)만 크롤링해 저장한다.
     이후 단계는 db.get_topic_articles(topic_id, period_days=...)로 발행일 기준 기간 안 기사를 꺼내 쓴다.
 
-    저장되는 곳 (Firestore 컬렉션, qupict/db.py)
+    저장되는 곳 (Firestore 컬렉션, qupict/core/db.py)
       topics          고른 의미 (정의·별칭·연관어·배제어·다른 의미)
       articles        제목·링크·언론사·발행일·요약·본문·수집 시각 + images(이미지 주소·캡션·기사 안 순서,
                       이미지 파일은 저장하지 않음). 네이버 뉴스 링크는 크롤링할 때만 쓰고 저장하지 않는다
       article_topics  기사 ↔ topic 연결 + 이 기사를 찾은 검색어
     """
-    from qupict import db
+    from qupict.core import db
 
     warm_up_parser()        # 해석용 프로세스는 검색하는 동안 미리 띄운다
     # topic 저장(DB)과 네이버 검색은 서로 상관없어서 동시에 한다

@@ -14,8 +14,8 @@ import evaluation.common as C
 import evaluation.filtering.exp_a_filtering as A
 import evaluation.retrieval.exp_b_retrieval as B
 import evaluation.retrieval.qa_set as Q
-from qupict import db
-from qupict.schemas import Article, SelectedSense, Sense
+from qupict.core import db
+from qupict.core.schemas import Article, SelectedSense, Sense
 
 tmp = Path(tempfile.mkdtemp())
 
@@ -76,7 +76,7 @@ A.LLM_CACHE = tmp / "llm_cache.json"
 asked = []
 async def fake_verify(articles, selected):
     asked.extend(a.link for a in articles)
-    from qupict.filtering import Verdict
+    from qupict.prepare.filtering import Verdict
     return [Verdict(a.link, "무관" if a.link == "3" else "관련", "llm") for a in articles if a.link != "2"], ["2"]
 A.llm_verify = fake_verify
 rows = asyncio.run(A.run(path=labeled))
@@ -99,7 +99,7 @@ print("3 ok: 실험 A 흐름 (정답 JSON, 저장된 기준, LLM 캐시)")
 assert B.score(["a", "b", "c"], ["b"]) == (True, 0.5, 2)
 assert B.score(["a"] * 5 + ["x"], ["x"]) == (False, 1 / 6, 6)       # 6위: Recall@5 실패, MRR엔 반영
 assert B.score(["a"], ["x"]) == (False, 0.0, None)
-import qupict.retrieval as R
+import qupict.answer.retrieval as R
 R.search_topic = lambda tid, q, s, k=5, use_hyde=True, use_multi_query=True, use_hybrid=True: [
     db.ChunkHit("c", "body", 0.9, art("A", "")), db.ChunkHit("c2", "body", 0.8, art("A", "")),
     db.ChunkHit("c3", "body", 0.7, art("B", ""))]

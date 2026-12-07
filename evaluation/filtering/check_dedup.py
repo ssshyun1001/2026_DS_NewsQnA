@@ -25,12 +25,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from qupict.cli import setup_console                                              # noqa: E402
-from qupict.collect import collect_articles                                       # noqa: E402
-from qupict.config import settings                                                # noqa: E402
-from qupict.filtering import embed_for_dedup, find_duplicates                     # noqa: E402
-from qupict.schemas import Article, SelectedSense                                 # noqa: E402
-from qupict.sense import choose_sense_interactively, load_sense_candidates, select_sense_by_name  # noqa: E402
+from qupict.utils.cli import setup_console                                              # noqa: E402
+from qupict.prepare.collect import collect_articles                                       # noqa: E402
+from qupict.core.config import settings                                                # noqa: E402
+from qupict.prepare.filtering import embed_for_dedup, find_duplicates                     # noqa: E402
+from qupict.core.schemas import Article, SelectedSense                                 # noqa: E402
+from qupict.prepare.sense import choose_sense_interactively, load_sense_candidates, select_sense_by_name  # noqa: E402
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 DEFAULT_DAYS, DEFAULT_MAX = 30, 100

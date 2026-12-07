@@ -13,7 +13,7 @@
                             그 안에서 청크 임베딩 유사도로 찾는다 (db.search_chunks)
   3) 합치기             같은 청크는 여러 검색 문장 중 가장 높은 유사도를 쓴다 (max-pooling)
   4) 기준 미달 버리기   유사도가 RELEVANCE_SIMILARITY_THRESHOLD 미만이면 벡터 쪽 후보에서 뺀다
-  5) 키워드 검색        같은 조건의 청크에서 질문 키워드로 BM25 점수 상위 청크 (qupict/bm25.py)
+  5) 키워드 검색        같은 조건의 청크에서 질문 키워드로 BM25 점수 상위 청크 (qupict/answer/bm25.py)
   6) RRF로 합치기       벡터 순위 + BM25 순위 → 상위 k개 (use_hybrid=False면 4)까지만, 예전 방식)
 
   기사 전체가 아니라 약 500자 청크를 찾으므로, 답변에 넣는 글이 훨씬 짧아진다
@@ -41,12 +41,12 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_community.vectorstores import FAISS
 
-from qupict import timing
-from qupict.bm25 import rrf_fuse
-from qupict.concurrency import map_parallel, run_parallel, timed_call
-from qupict.llm import get_chat_model, get_embeddings
-from qupict.config import settings
-from qupict.schemas import Article, SelectedSense
+from qupict.utils import timing
+from qupict.answer.bm25 import rrf_fuse
+from qupict.utils.concurrency import map_parallel, run_parallel, timed_call
+from qupict.core.llm import get_chat_model, get_embeddings
+from qupict.core.config import settings
+from qupict.core.schemas import Article, SelectedSense
 
 SEARCH_STATUSES = ("관련", "보류")   # 검색 대상 판정 (indexing.INDEX_STATUSES와 같게)
 DEFAULT_TOP_K_CHUNKS = 5
@@ -148,7 +148,7 @@ def topic_context(selected: SelectedSense) -> str:
     예: "강남 (방송인 강남: 가수 겸 방송인 강남, 그룹 M.I.B 출신 …)"
     직접 입력한 의미는 사용자가 설명한 대상 기준 (qa.answer_subject와 같은 글). """
     if selected.sense.is_custom:
-        from qupict.qa import answer_subject
+        from qupict.answer.qa import answer_subject
         return answer_subject(selected)
     return f"{selected.query} ({selected.sense.name}: {selected.sense.definition})"
 
@@ -206,7 +206,7 @@ def search_topic(
 ) -> list:
     """topic 안에서 질문에 답할 청크를 최대 k개 찾는다. (db.ChunkHit 목록)
 
-    서비스(web.py · run.py) = Hybrid만 (실험 exp_b_hyde_hybrid의 "hybrid"가 가장 좋았음, qupict/bm25.py 참고):
+    서비스(web.py · run.py) = Hybrid만 (실험 exp_b_hyde_hybrid의 "hybrid"가 가장 좋았음, qupict/answer/bm25.py 참고):
       질문 그대로 벡터 검색(유사도 기준값 통과 청크) + 키워드 검색(BM25)을 RRF로 합쳐 상위 k개.
       검색에 LLM을 쓰지 않는다 (HyDE · Multi-Query 끔).
       use_hybrid=False면 예전처럼 벡터 검색만 (유사도 높은 순). 실험 B는 방식을 직접 넘긴다.
@@ -249,7 +249,7 @@ def search_topic(
 def warm_up_search(topic_id: int, statuses: tuple[str, ...] = SEARCH_STATUSES) -> None:
     """질문을 받기 전에 BM25 인덱스를 미리 만들어 둔다 (web.py가 준비를 마친 뒤 따로 돌린다).
     처음 만들 때 topic 크기에 따라 몇 초 걸리므로, 첫 질문이 그만큼 늦어지지 않게 한다. 실패해도 질문 때 다시 만든다."""
-    from qupict import bm25
+    from qupict.answer import bm25
 
     try:
         bm25.topic_index(topic_id, statuses)
@@ -259,8 +259,8 @@ def warm_up_search(topic_id: int, statuses: tuple[str, ...] = SEARCH_STATUSES) -
 
 def lexical_search(topic_id: int, question: str, limit: int, period_days: int | None = None,
                    statuses: tuple[str, ...] = SEARCH_STATUSES) -> list:
-    """하이브리드 검색의 키워드(BM25) 쪽 (qupict/bm25.py). 테스트에서 바꿔 끼우기 쉽게 따로 둔다."""
-    from qupict import bm25
+    """하이브리드 검색의 키워드(BM25) 쪽 (qupict/answer/bm25.py). 테스트에서 바꿔 끼우기 쉽게 따로 둔다."""
+    from qupict.answer import bm25
 
     return bm25.search(topic_id, question, limit, period_days, statuses)
 
@@ -279,7 +279,7 @@ def searchable_stats(topic_id: int, period_days: int | None = None,
     web.py는 준비를 시작할 때 이 값으로 "DB에 저장된 기사로 바로 답할 수 있는지" 본다.
 
     실제 조회는 db.searchable_stats (기간 계산은 db.search_chunks와 같은 db._window)."""
-    from qupict import db
+    from qupict.core import db
 
     return db.searchable_stats(topic_id, period_days, statuses)
 
@@ -295,7 +295,7 @@ def search_vectors(topic_id: int, vectors: list[list[float]], per_vector: int,
     문장마다 DB 검색(find_nearest 1번)을 동시에 보낸다. 합치는 순서는 예전과 같아서
     (문장 순서대로) 결과도 같다.
     """
-    from qupict import db
+    from qupict.core import db
 
     results = map_parallel(
         lambda vec: db.search_chunks(topic_id, vec, k=per_vector, period_days=period_days, statuses=statuses),

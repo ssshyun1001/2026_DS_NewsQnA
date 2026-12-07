@@ -27,7 +27,7 @@ import asyncio
 import sys
 from pathlib import Path
 
-from qupict.cli import choose_number, setup_console
+from qupict.utils.cli import choose_number, setup_console
 
 setup_console()
 
@@ -47,7 +47,7 @@ LABEL_GUIDE = """\
 
 def cmd_label(query: str | None, limit: int | None = None) -> None:
     """대상마다 중복 제거 후 최신 대표 기사 limit건(기본 150)에 정답 라벨을 붙인다."""
-    from qupict import db
+    from qupict.core import db
     from qupict.pipeline import LABEL_PER_TARGET, articles_to_label, topic_status
 
     limit = LABEL_PER_TARGET if limit is None else limit
@@ -62,7 +62,7 @@ def cmd_label(query: str | None, limit: int | None = None) -> None:
     record = db.get_topic(topic.query, topic.sense_name)
 
     # [2단계 중복 제거] 비슷한 기사는 대표 기사 하나만 라벨을 붙이면 된다 (임베딩만, LLM 판정 없음)
-    from qupict.filtering import dedup_topic
+    from qupict.prepare.filtering import dedup_topic
     print("\n중복 기사 찾는 중 (임베딩만 씀, LLM 판정 없음)…")
     duplicates = asyncio.run(dedup_topic(topic.topic_id, record.selected.match_terms))
     print(f"  비슷한 기사 {len(duplicates)}건을 중복으로 표시했습니다 → 대표 기사만 보여 줍니다."
@@ -131,7 +131,7 @@ def cmd_label(query: str | None, limit: int | None = None) -> None:
 
 def cmd_make_qa(query: str | None, suggest: bool) -> None:
     from evaluation.retrieval.qa_set import QA_PATH, make_qa
-    from qupict import db
+    from qupict.core import db
     from qupict.pipeline import topic_status
 
     topics = [t for t in topic_status() if t.llm_relevant and (query is None or t.query == query)]

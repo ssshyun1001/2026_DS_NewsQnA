@@ -2,7 +2,8 @@
 
 > **12-07**: 상의 항목을 빼면 이 목록의 할 일은 모두 끝났습니다. 남은 상의 항목(`20261112_expA_llm_verdict_reasons.csv`)과
 > 이 문서를 지울지는 [DISCUSSION.md](DISCUSSION.md) B-1 · B-3에서 정합니다.
-> 12-07에 `evalset/` · `experiments/`가 `evaluation/`으로 바뀌어서, 아래 경로는 새 위치로 고쳐 두었습니다.
+> 12-07에 `evalset/` · `experiments/`가 `evaluation/`으로, `qupict/` 파일이 역할별 폴더(`core/` · `prepare/` · `answer/` · `utils/`)로 바뀌어서,
+> 아래 경로는 새 위치로 고쳐 두었습니다.
 
 불필요한 파일 · 코드를 정리하기 전에 팀이 같이 보는 체크리스트입니다.
 확인 방법: git에 올라간 모든 파일을 대상으로 import · 파일 이름 참조를 검색했고, 깨진 import는 없습니다.
@@ -29,7 +30,7 @@
 | `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv` | 어디서도 읽거나 언급하지 않음. 실험 A의 사람 라벨 · 모델 판정 · 판정 근거 표 (279행). 만든 스크립트는 없음 | 팀원과 이야기한 뒤 삭제 |
 | `evaluation/filtering/results/llm_cache.json` | 실험 A를 다시 돌릴 때 LLM 비용을 0으로 만드는 캐시 | 유지 |
 | `evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_multiquery` · `20261116_expB_retrieval_base_hyde_reranker` | PROGRESS 실험 B 표 / README Reranker 수치의 출처 | 유지 |
-| `evaluation/retrieval/exp_b_hyde_hybrid.py` | 최종 검색 방식을 정한 실험. BM25를 직접 구현(`BM25Index`, `tokens`, `fuse`)해서 `qupict/bm25.py`와 겹침 | 유지. 실험 당시 코드 그대로 둔다 (`exp_b_image.py`도 이 파일을 씀) |
+| `evaluation/retrieval/exp_b_hyde_hybrid.py` | 최종 검색 방식을 정한 실험. BM25를 직접 구현(`BM25Index`, `tokens`, `fuse`)해서 `qupict/answer/bm25.py`와 겹침 | 유지. 실험 당시 코드 그대로 둔다 (`exp_b_image.py`도 이 파일을 씀) |
 | `evaluation/benchmark.py` | 11-10 속도 측정 도구 | 유지. Firestore 기준으로 고침 (설명 · 5단계 DB 왕복, 예전 코드 호환 부분 삭제) |
 | `evaluation/filtering/check_dedup.py` | 중복 제거 확인용 단독 도구 | 유지 |
 
@@ -39,10 +40,10 @@
 | --- | --- | --- |
 | `web.py` `_open_from_db` | 만들기만 하고 안 쓰는 `when` 변수, 바로 아래 `log(f"...")`의 불필요한 `f` | 완료 |
 | `web/app.js` 상태 줄 | `DB에 저장된 기사 N건으로 먼저 답합니다.` → `11월 16일까지 수집한 기사로 먼저 답합니다.` (서버가 `db_collected`로 날짜를 보냄) | 완료 |
-| `qupict/db.py` `close_pool()` | 예전 PostgreSQL 호환용 빈 함수, 호출하는 곳 없음 | 완료 |
-| `qupict/ocr.py` `uses_gpu()` | 호출하는 곳 없음 | 완료 |
-| `qupict/db.py` `save_image_description` · `save_chunks` | 테스트만 부름. 테스트를 `save_image_descriptions` · `save_chunks_many`로 바꾸고 삭제 | 완료 |
-| `qupict/concurrency.py` 맨 위 주석 | Supabase 기준 설명 → Firestore 기준. `DB_PARALLEL = 4`는 다시 재지 않고 그대로 둠 | 완료 |
+| `qupict/core/db.py` `close_pool()` | 예전 PostgreSQL 호환용 빈 함수, 호출하는 곳 없음 | 완료 |
+| `qupict/prepare/ocr.py` `uses_gpu()` | 호출하는 곳 없음 | 완료 |
+| `qupict/core/db.py` `save_image_description` · `save_chunks` | 테스트만 부름. 테스트를 `save_image_descriptions` · `save_chunks_many`로 바꾸고 삭제 | 완료 |
+| `qupict/utils/concurrency.py` 맨 위 주석 | Supabase 기준 설명 → Firestore 기준. `DB_PARALLEL = 4`는 다시 재지 않고 그대로 둠 | 완료 |
 | 메모리 모드 (`retrieve_relevant_articles`) | DB 설정이 없을 때만 쓰도록 바꿈 (`run.py --memory`, 웹 `memory` 요청 삭제). 검색에 LLM을 쓰지 않게 HyDE · Multi-Query 기본값을 끔. 서비스(DB 모드)는 그대로 Hybrid | 완료 |
 | `requirements.txt` `pyyaml` | import하는 곳 없음 | 완료 |
 

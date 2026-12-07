@@ -6,8 +6,10 @@ LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: pytho
 import asyncio, contextlib, io, sys
 from datetime import datetime, timezone
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import indexing as I, retrieval as R, qa as Q, db
-from qupict.schemas import Article, ArticleImage, SelectedSense, Sense
+from qupict.prepare import indexing as I
+from qupict.answer import retrieval as R, qa as Q
+from qupict.core import db
+from qupict.core.schemas import Article, ArticleImage, SelectedSense, Sense
 
 # 1) 청크 나누기
 text = "첫 문장이다. 두 번째 문장이다! 세 번째 문장인가? 네 번째 \"인용\" 문장이다. 다섯."
@@ -101,7 +103,7 @@ assert [(h.content, h.similarity) for h in strict] == [("c1", 0.7)]
 print("4 ok: 검색 합치기", [(h.content, h.similarity) for h in hits])
 
 # 4-1) 하이브리드: 벡터(기준 통과) + BM25를 RRF로 합침, BM25 실패 시 벡터만, 끄면 예전 방식
-from qupict import bm25 as BM
+from qupict.answer import bm25 as BM
 mk = lambda c, s=0.0, l=None: db.ChunkHit(c, "body", s, art(l or c))
 dense_list = [mk("d1", 0.9), mk("both", 0.8), mk("d3", 0.7)]
 lex_list = [mk("both"), mk("x1")]

@@ -33,18 +33,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from qupict.cli import setup_console  # noqa: E402
+from qupict.utils.cli import setup_console  # noqa: E402
 
 setup_console()
 
-from qupict import db, timing  # noqa: E402
-from qupict.collect import crawl_articles, search_news  # noqa: E402
-from qupict.filtering import filter_articles  # noqa: E402
-from qupict.indexing import (MAX_IMAGES_PER_ARTICLE, build_article_chunks,  # noqa: E402
+from qupict.core import db  # noqa: E402
+
+from qupict.utils import timing
+from qupict.prepare.collect import crawl_articles, search_news  # noqa: E402
+from qupict.prepare.filtering import filter_articles  # noqa: E402
+from qupict.prepare.indexing import (MAX_IMAGES_PER_ARTICLE, build_article_chunks,  # noqa: E402
                              describe_images_many, image_chunk_text)
-from qupict.qa import generate_answer_from_chunks  # noqa: E402
-from qupict.retrieval import search_topic  # noqa: E402
-from qupict.schemas import NewsMeta  # noqa: E402
+from qupict.answer.qa import generate_answer_from_chunks  # noqa: E402
+from qupict.answer.retrieval import search_topic  # noqa: E402
+from qupict.core.schemas import NewsMeta  # noqa: E402
 
 ANSWER_STATUSES = ("관련", "보류")
 

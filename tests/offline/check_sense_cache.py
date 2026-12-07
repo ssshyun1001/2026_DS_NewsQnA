@@ -5,9 +5,10 @@ LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: pytho
 """
 import dataclasses, sys
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import sense, db
-from qupict.config import settings
-from qupict.schemas import Sense, SenseCandidates
+from qupict.prepare import sense
+from qupict.core import db
+from qupict.core.config import settings
+from qupict.core.schemas import Sense, SenseCandidates
 
 llm_calls, saved = [], []
 apple = SenseCandidates(query="애플", senses=[Sense(name="기업 Apple", definition="d", related_terms=["아이폰"])], model="m")

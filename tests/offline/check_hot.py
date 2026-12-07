@@ -1,5 +1,5 @@
 """
-많이 보도된 기사 Top 5 (qupict/hot.py): 한 줄 요약을 LLM 없이 "묶음이 공통으로 쓴 문장"으로 고르는지
+많이 보도된 기사 Top 5 (qupict/prepare/hot.py): 한 줄 요약을 LLM 없이 "묶음이 공통으로 쓴 문장"으로 고르는지
 
 LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0, Kiwi 형태소 분석기만 씀). 실행: python tests/run_offline.py
 """
@@ -9,9 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import qupict.llm as llm
-from qupict import hot
-from qupict.schemas import Article
+import qupict.core.llm as llm
+from qupict.prepare import hot
+from qupict.core.schemas import Article
 
 
 def _no_llm(*a, **k):

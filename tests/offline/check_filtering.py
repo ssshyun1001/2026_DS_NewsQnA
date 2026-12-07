@@ -6,8 +6,9 @@ LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: pytho
 import asyncio, dataclasses, sys
 import numpy as np
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import filtering as F, db
-from qupict.schemas import Article, SelectedSense, Sense
+from qupict.prepare import filtering as F
+from qupict.core import db
+from qupict.core.schemas import Article, SelectedSense, Sense
 F.settings = dataclasses.replace(F.settings, dedup_passage_window=1)     # 아래 문단 테스트는 ±1문장 기준 (config 기본값과 무관하게)
 
 gangnam = SelectedSense(

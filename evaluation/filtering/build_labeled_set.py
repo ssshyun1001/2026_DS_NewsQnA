@@ -35,12 +35,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:            # evaluation/filtering/ 안의 파일을 바로 실행해도 qupict를 찾을 수 있게
     sys.path.insert(0, str(ROOT))
 
-from qupict.cli import read_line, setup_console                                  # noqa: E402
-from qupict.collect import collect_articles                                      # noqa: E402
-from qupict.filtering import embed_for_dedup, find_duplicates                    # noqa: E402
+from qupict.utils.cli import read_line, setup_console                                  # noqa: E402
+from qupict.prepare.collect import collect_articles                                      # noqa: E402
+from qupict.prepare.filtering import embed_for_dedup, find_duplicates                    # noqa: E402
 from qupict.pipeline import COLLECT_MAX_PER_TARGET, LABEL_PER_TARGET             # noqa: E402
-from qupict.schemas import Article, SelectedSense                                # noqa: E402
-from qupict.sense import choose_sense_interactively, load_sense_candidates      # noqa: E402
+from qupict.core.schemas import Article, SelectedSense                                # noqa: E402
+from qupict.prepare.sense import choose_sense_interactively, load_sense_candidates      # noqa: E402
 from evaluation.filtering.labeled_store import LabeledStore                                   # noqa: E402
 
 _OUTPUT_DIR = Path(__file__).resolve().parent      # labeled_set_N.json 이 쌓이는 폴더

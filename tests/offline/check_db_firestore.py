@@ -1,5 +1,5 @@
 """
-DB(qupict/db.py, Firestore) 저장·조회: 가짜 Firestore(메모리)로 0~5단계를 한 바퀴 돌린다
+DB(qupict/core/db.py, Firestore) 저장·조회: 가짜 Firestore(메모리)로 0~5단계를 한 바퀴 돌린다
 
 실제 Firestore에 연결하지 않는다. 실행: python tests/run_offline.py
 (실제 DB 점검은 python tests/check_db.py)
@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
-from qupict import db  # noqa: E402
-from qupict.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense, SenseCandidates  # noqa: E402
+from qupict.core import db  # noqa: E402
+from qupict.core.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense, SenseCandidates  # noqa: E402
 import fake_firestore  # noqa: E402
 
 real_client = db._client

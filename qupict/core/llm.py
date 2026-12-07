@@ -26,7 +26,7 @@ from contextlib import asynccontextmanager
 
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
-from qupict.config import settings
+from qupict.core.config import settings
 
 _embeddings: OpenAIEmbeddings | None = None      # 이벤트 루프 밖(동기 호출)에서 쓰는 것
 _embeddings_by_loop: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, OpenAIEmbeddings]" = weakref.WeakKeyDictionary()

@@ -5,8 +5,9 @@ LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: pytho
 """
 import asyncio, sys
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import collect, db
-from qupict.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense
+from qupict.prepare import collect
+from qupict.core import db
+from qupict.core.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense
 
 calls = {}
 sel = SelectedSense(query="강남", sense=Sense(name="방송인 강남", definition="d", related_terms=["이상화"]))
@@ -33,6 +34,6 @@ assert (r.topic_id, r.searched, r.reused, r.crawled, r.crawl_failed, r.images) =
 print("ok:", r.summary())
 
 # naver_link가 Article까지 전달되는지 (크롤러 쪽)
-import qupict.collect as c2
+import qupict.prepare.collect as c2
 assert "naver_link" not in Article.model_fields and "naver_link" in NewsMeta.model_fields
 print("ok: naver_link는 검색 결과(NewsMeta)에만 있음")

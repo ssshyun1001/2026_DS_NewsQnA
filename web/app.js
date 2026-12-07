@@ -281,7 +281,7 @@ async function poll(jobId) {
    --------------------------------------------------------------------------- */
 
 // 중복이 많이 묶인 기사 순으로 제목(원문 링크) · 한 줄 요약 · 언론사 · 날짜 · 비슷한 기사 수.
-// 한 줄 요약은 LLM이 쓴 글이 아니라, 묶인 기사들이 공통으로 쓴 기사 속 문장 그대로다 (qupict/hot.py). 없으면 줄을 뺀다.
+// 한 줄 요약은 LLM이 쓴 글이 아니라, 묶인 기사들이 공통으로 쓴 기사 속 문장 그대로다 (qupict/prepare/hot.py). 없으면 줄을 뺀다.
 // j.hot_articles = [{ title, link, press, pub_date, duplicates, summary, similar: [{ title, link, press, pub_date }] }]
 function renderHot(j) {
   $("c-hot").classList.remove("hidden");

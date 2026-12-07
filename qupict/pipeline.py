@@ -19,12 +19,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from qupict import db
-from qupict.collect import CollectResult, collect_to_db
-from qupict.filtering import FilterOutcome, dedup_topic, filter_topic
-from qupict.indexing import IndexResult, index_topic
-from qupict.schemas import SelectedSense
-from qupict.sense import choose_sense_interactively, load_sense_candidates, select_sense_by_name
+from qupict.core import db
+from qupict.prepare.collect import CollectResult, collect_to_db
+from qupict.prepare.filtering import FilterOutcome, dedup_topic, filter_topic
+from qupict.prepare.indexing import IndexResult, index_topic
+from qupict.core.schemas import SelectedSense
+from qupict.prepare.sense import choose_sense_interactively, load_sense_candidates, select_sense_by_name
 
 DEFAULT_PERIOD_DAYS = 30
 LABEL_PER_TARGET = 150          # 대상당 정답 라벨 수: 중복 제거 후 최신 대표 기사 150건

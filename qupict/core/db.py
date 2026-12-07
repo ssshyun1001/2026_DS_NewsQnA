@@ -46,8 +46,8 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
 from google.cloud.firestore_v1.vector import Vector
 
-from qupict.config import settings
-from qupict.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense, SenseCandidates
+from qupict.core.config import settings
+from qupict.core.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense, SenseCandidates
 
 EMBEDDING_DIM = 1536  # text-embedding-3-small. 바꾸면 init_db의 벡터 인덱스 차원도 같이 바뀐다 (Firestore 최대 2048)
 
@@ -798,7 +798,7 @@ def count_search_chunks(topic_id: int, statuses: Iterable[str] = ("관련", "보
 
 
 def search_chunk_rows(topic_id: int, statuses: Iterable[str] = ("관련", "보류")) -> list[ChunkHit]:
-    """검색 대상 청크 전부 (임베딩 없이). 하이브리드 검색의 BM25 인덱스를 만들 때 쓴다 (qupict/bm25.py).
+    """검색 대상 청크 전부 (임베딩 없이). 하이브리드 검색의 BM25 인덱스를 만들 때 쓴다 (qupict/answer/bm25.py).
     similarity는 0 (키워드 검색에는 유사도가 없다)."""
     fields = ["link", "title", "press", "pub_date", "content", "source", "chunk_index"]
     rows = sorted((d for _, d in _stream_query(_search_chunk_query(topic_id, statuses, fields))),

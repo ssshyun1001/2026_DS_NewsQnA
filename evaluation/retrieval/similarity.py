@@ -23,15 +23,15 @@ import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))   # 이 파일을 바로 실행할 때도 프로젝트 폴더를 찾게
 
-from qupict.config import settings
-from qupict.llm import get_embeddings
-from qupict.retrieval import (
+from qupict.core.config import settings
+from qupict.core.llm import get_embeddings
+from qupict.answer.retrieval import (
     _build_search_text,
     _generate_query_variants,
     search_vectors,
     topic_context,
 )
-from qupict.schemas import SelectedSense
+from qupict.core.schemas import SelectedSense
 
 VARIANT_NAMES = {
     "base": "질문 그대로",
@@ -117,7 +117,7 @@ def show_question(topic_id: int, selected: SelectedSense, question: str,
 
 def main_question(query: str, sense_name: str, question: str) -> None:
     from evaluation.retrieval.qa_set import load_qa
-    from qupict import db
+    from qupict.core import db
 
     record = db.get_topic(query, sense_name)
     if record is None:
@@ -134,7 +134,7 @@ def main_question(query: str, sense_name: str, question: str) -> None:
 def qa_report(query: str | None = None, qa_path=None) -> tuple[list[dict], list[dict]]:
     """(요약 행, 질문별 행). 질문별: 방식마다 정답 근거 최고 유사도·순위."""
     from evaluation.retrieval.qa_set import load_qa
-    from qupict import db
+    from qupict.core import db
 
     per_question: list[dict] = []
     topics: dict[tuple[str, str], object] = {}

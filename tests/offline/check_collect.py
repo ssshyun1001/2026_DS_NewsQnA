@@ -6,8 +6,8 @@ LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: pytho
 import sys
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import collect
-from qupict.schemas import NewsMeta, SelectedSense, Sense
+from qupict.prepare import collect
+from qupict.core.schemas import NewsMeta, SelectedSense, Sense
 
 # 1) 검색어 만들기
 sel = SelectedSense(query="눈", sense=Sense(name="신체 눈", definition="d", aliases=["안구"], related_terms=["안과", "시력", "각막", "백내장"]))

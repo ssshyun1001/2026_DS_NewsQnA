@@ -14,9 +14,9 @@ sys.path.insert(0, str(ROOT))
 from evaluation.common import print_table, save_results
 from evaluation.retrieval.exp_b_retrieval import CHUNKS_PER_SEARCH, RANK_DEPTH, article_ranking_db, score
 from evaluation.retrieval.qa_set import load_qa
-from qupict import db
-from qupict.filtering import get_kiwi
-from qupict.retrieval import SEARCH_STATUSES
+from qupict.core import db
+from qupict.prepare.filtering import get_kiwi
+from qupict.answer.retrieval import SEARCH_STATUSES
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 VARIANTS = {"base": (False, False), "hyde": (True, False),

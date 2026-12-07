@@ -1,5 +1,5 @@
 """
-HTML 해석을 여러 프로세스에서 해도 결과가 같은지 (qupict/collect.py의 PARSE_PROCESSES)
+HTML 해석을 여러 프로세스에서 해도 결과가 같은지 (qupict/prepare/collect.py의 PARSE_PROCESSES)
 
 Windows는 새 프로세스가 이 파일을 다시 읽으므로, 실행할 코드는 모두 if __name__ == "__main__": 안에 둔다.
 LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: python tests/run_offline.py
@@ -10,8 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from qupict import collect  # noqa: E402
-from qupict.schemas import NewsMeta  # noqa: E402
+from qupict.prepare import collect  # noqa: E402
+from qupict.core.schemas import NewsMeta  # noqa: E402
 
 PAGES = {
     "https://n.news.naver.com/1": (

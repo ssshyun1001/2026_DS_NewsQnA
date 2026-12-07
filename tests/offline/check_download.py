@@ -7,8 +7,8 @@ import asyncio, sys
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from qupict import collect
-from qupict.schemas import Article, ArticleImage
+from qupict.prepare import collect
+from qupict.core.schemas import Article, ArticleImage
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * (6 * 1024)
 seen_referer = {}

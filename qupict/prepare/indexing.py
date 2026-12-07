@@ -4,7 +4,7 @@
 필터링에서 '관련'·'보류' 판정을 받은 기사만 질문 답변에 쓸 수 있게 준비한다.
 
   1) 이미지 → 글   둘 중 하나 (결과는 모두 기사 문서의 images.{이미지}.llm_description에 저장)
-                   - OCR(EasyOCR): 이미지 속 글자를 읽는다. LLM 비용 0. 서비스 기본 (qupict/ocr.py)
+                   - OCR(EasyOCR): 이미지 속 글자를 읽는다. LLM 비용 0. 서비스 기본 (qupict/prepare/ocr.py)
                    - VLM: LLM이 기사 이미지를 2~3문장으로 설명한다. 이미지 주소를 그대로 넘기고,
                      실패하면 파일을 내려받아 보낸다 (파일은 저장하지 않음)
   2) 청크 나누기   본문을 약 500자씩, 문장 단위로 자른다 (앞 청크의 마지막 문장을 겹쳐서 문맥 유지)
@@ -26,12 +26,12 @@ from dataclasses import dataclass
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from qupict import timing
-from qupict.collect import download_images
-from qupict.concurrency import run_parallel, timed_call
-from qupict.config import settings
-from qupict.llm import aembed_in_batches, get_chat_model, get_embeddings, llm_slot
-from qupict.schemas import Article, ArticleImage
+from qupict.utils import timing
+from qupict.prepare.collect import download_images
+from qupict.utils.concurrency import run_parallel, timed_call
+from qupict.core.config import settings
+from qupict.core.llm import aembed_in_batches, get_chat_model, get_embeddings, llm_slot
+from qupict.core.schemas import Article, ArticleImage
 
 INDEX_STATUSES = ("관련", "보류")   # 질문 답변에 쓰는 판정 (run.py의 ANSWER_STATUSES와 같게)
 CHUNK_CHARS = 500                   # 청크 하나의 목표 길이 (한국어 기사 2~4문장)
@@ -155,7 +155,7 @@ async def build_article_chunks(articles: list[Article],
     모든 청크를 한 요청에 몰아 보내면 더 빠르지만, 임베딩 API는 한 요청에 같이 들어간 글이 달라지면
     값이 아주 조금 달라진다 (측정: 최대 0.004). 결과를 예전과 똑같이 두려고 요청 묶음은 바꾸지 않았다.
     """
-    from qupict import db
+    from qupict.core import db
 
     plans: list[tuple[Article, list[str], list[tuple[str, str]]]] = []
     for article in articles:
@@ -217,8 +217,8 @@ def described_images(article_links: list[str]) -> dict[str, list[tuple[str, str]
 
     (이미지 행은 db.described_image_rows가 읽는다)
     """
-    from qupict import db
-    from qupict.ocr import OCR_MODEL_NAME, ocr_text_chunk
+    from qupict.core import db
+    from qupict.prepare.ocr import OCR_MODEL_NAME, ocr_text_chunk
 
     if not article_links:
         return {}
@@ -237,7 +237,7 @@ def described_images(article_links: list[str]) -> dict[str, list[tuple[str, str]
 
 def _processed_image_counts(article_links: list[str]) -> dict[str, int]:
     """기사별로 이미 처리한(글이 비어 있어도 저장된) 이미지 수. OCR의 기사당 상한을 셀 때 쓴다."""
-    from qupict import db
+    from qupict.core import db
 
     if not article_links:
         return {}
@@ -250,7 +250,7 @@ async def _describe_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tu
     기사당 MAX_IMAGES_PER_ARTICLE장까지만 설명한다. 이전 실행에서 이미 설명한 장수도 센다
     (안 그러면 실행할 때마다 같은 기사의 다음 이미지들을 계속 설명하게 된다).
     """
-    from qupict import db
+    from qupict.core import db
 
     todo = await asyncio.to_thread(db.get_images_to_describe, topic_id, statuses=statuses)
     if not todo:
@@ -294,7 +294,8 @@ async def _ocr_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tuple[s
     - 글자가 없거나 내려받지 못한 이미지는 ""로 저장한다 → 다음 실행 때 같은 이미지를 다시 읽지 않는다
     - 이미지 파일은 메모리에서만 쓰고 저장하지 않는다
     """
-    from qupict import db, ocr
+    from qupict.core import db
+    from qupict.prepare import ocr
 
     todo = await asyncio.to_thread(db.get_images_to_describe, topic_id, statuses=statuses)
     if not todo:
@@ -349,7 +350,7 @@ async def index_topic(
     ocr_images=True면 아직 글이 없는 이미지의 글자를 OCR로 읽는다 (describe_images와 함께 켜지 않는다).
     rebuild=True면 판정을 통과한 모든 기사의 청크를 다시 만든다 (청크 규칙을 바꿨을 때. 이미지 설명은 재사용).
     """
-    from qupict import db
+    from qupict.core import db
 
     result = IndexResult()
     changed: set[str] = set()

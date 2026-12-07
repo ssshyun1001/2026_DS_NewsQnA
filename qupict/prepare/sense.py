@@ -34,7 +34,7 @@
 그래서 처음 만든 후보를 DB(query_senses)에 저장하고 이후에는 그것만 쓴다 (load_sense_candidates).
 
 직접 실행해 보기:
-    python -m qupict.sense 애플          # 검색어 하나, 터미널에서 직접 선택
+    python -m qupict.prepare.sense 애플          # 검색어 하나, 터미널에서 직접 선택
 """
 from __future__ import annotations
 
@@ -44,9 +44,9 @@ import sys
 
 from pydantic import BaseModel, Field
 
-from qupict.config import settings
-from qupict.llm import get_structured_model
-from qupict.schemas import SelectedSense, Sense, SenseCandidates, unique_terms
+from qupict.core.config import settings
+from qupict.core.llm import get_structured_model
+from qupict.core.schemas import SelectedSense, Sense, SenseCandidates, unique_terms
 
 MAX_CANDIDATES = 3
 MAX_RELATED_TERMS = 8
@@ -206,7 +206,7 @@ def load_sense_candidates(query: str) -> tuple[SenseCandidates, str]:
     if not settings.has_db:
         return generate_sense_candidates(query), "LLM (DB 없음)"
 
-    from qupict import db  # DB 패키지(google-cloud-firestore)가 없는 환경에서도 이 파일을 import할 수 있게 여기서 불러온다
+    from qupict.core import db  # DB 패키지(google-cloud-firestore)가 없는 환경에서도 이 파일을 import할 수 있게 여기서 불러온다
 
     try:
         cached = db.get_sense_candidates(query)
@@ -256,7 +256,7 @@ def remember_selection(candidates: SenseCandidates, selected: SelectedSense) -> 
     DB가 없거나 실패해도 멈추지 않는다 (경고만 출력)."""
     if not settings.has_db:
         return
-    from qupict import db
+    from qupict.core import db
 
     includes: list[str] = []
     if selected.sense.is_custom:   # '다른 의미'로 두지 않은 LLM 후보 = 포함 후보 (다음에 고를 때 그대로 재현)
@@ -445,7 +445,7 @@ def select_sense_by_name(candidates: SenseCandidates, name: str) -> SelectedSens
 
 
 # ---------------------------------------------------------------------------
-# 터미널에서 직접 확인하기: python -m qupict.sense 애플
+# 터미널에서 직접 확인하기: python -m qupict.prepare.sense 애플
 # ---------------------------------------------------------------------------
 
 def choose_sense_interactively(candidates: SenseCandidates) -> SelectedSense:

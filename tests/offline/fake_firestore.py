@@ -1,5 +1,5 @@
 """
-오프라인 테스트용 가짜 Firestore (메모리). qupict/db.py가 쓰는 기능만 흉내 낸다.
+오프라인 테스트용 가짜 Firestore (메모리). qupict/core/db.py가 쓰는 기능만 흉내 낸다.
 
     문서 읽기 · 쓰기(set / merge / update의 "a.b" 경로 / delete), get_all(필드 고르기 포함),
     where(==, in, >=, <=, array_contains_any), select, stream, batch(묶음 단위로 반영), find_nearest(코사인)

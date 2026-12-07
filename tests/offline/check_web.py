@@ -18,11 +18,13 @@ def main() -> None:
     from fastapi.testclient import TestClient
 
     import web
-    from qupict import collect, db, filtering, indexing, qa, retrieval, sense
-    from qupict.collect import CollectResult
-    from qupict.filtering import FilterOutcome
-    from qupict.indexing import IndexResult
-    from qupict.schemas import Answer, Article, Sense, SenseCandidates
+    from qupict.prepare import collect, filtering, indexing, sense
+    from qupict.core import db
+    from qupict.answer import qa, retrieval
+    from qupict.prepare.collect import CollectResult
+    from qupict.prepare.filtering import FilterOutcome
+    from qupict.prepare.indexing import IndexResult
+    from qupict.core.schemas import Answer, Article, Sense, SenseCandidates
 
     cands = SenseCandidates(query="강남", senses=[Sense(name="방송인 강남", definition="가수 겸 방송인"),
                                                 Sense(name="지역 강남", definition="서울 강남구")])
@@ -93,7 +95,7 @@ def main() -> None:
     qa.generate_answer_from_chunks = fake_answer
 
     # 많이 보도된 기사: DB 조회 · LLM 요약을 가짜로 (web.py는 hot.top_duplicated_db → hot.summarize 순서로 부른다)
-    from qupict import hot
+    from qupict.prepare import hot
 
     def fake_top(topic_id, period_days=None):
         calls["hot"] = (topic_id, period_days)

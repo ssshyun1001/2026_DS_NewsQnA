@@ -61,7 +61,7 @@ class Settings:
     top_k_articles: int = _get_int("TOP_K_ARTICLES", 10)
     max_crawl_articles: int = _get_int("MAX_CRAWL_ARTICLES", 150)
     crawl_timeout_seconds: int = _get_int("CRAWL_TIMEOUT_SECONDS", 10)
-    # LLM · 임베딩 요청 하나를 기다리는 최대 시간(초). 넘으면 끊고 다시 보낸다 (최대 2번 더, qupict/llm.py).
+    # LLM · 임베딩 요청 하나를 기다리는 최대 시간(초). 넘으면 끊고 다시 보낸다 (최대 2번 더, qupict/core/llm.py).
     #   예전에는 제한이 없어서(라이브러리 기본 10분 × 3번) 게이트웨이가 요청 하나에 답을 안 하면
     #   준비 단계 전체가 수십 분 멈췄다 (측정 2026-11-11: 동시 8개로 보낸 임베딩 40건 중 1~2건이 답 없음).
     #   측정한 정상 응답 시간: 임베딩 0.7~4.6초 (기사 100건 한 요청이 가장 김), LLM 판정(기사 8건) 2~3초,

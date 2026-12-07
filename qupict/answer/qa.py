@@ -17,9 +17,9 @@ from typing import Callable
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-from qupict import timing
-from qupict.llm import get_chat_model
-from qupict.schemas import Answer, Article
+from qupict.utils import timing
+from qupict.core.llm import get_chat_model
+from qupict.core.schemas import Answer, Article
 
 NO_ARTICLE_CONTEXT = (
     "(이번 질문과 관련성 있는 기사를 수집된 뉴스에서 찾지 못했습니다. "

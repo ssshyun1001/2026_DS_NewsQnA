@@ -13,8 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import evaluation.common as C
 import evaluation.retrieval.qa_set as Q
 import evaluation.retrieval.similarity as S
-from qupict import db, retrieval as R
-from qupict.schemas import Article, SelectedSense, Sense
+from qupict.core import db
+from qupict.answer import retrieval as R
+from qupict.core.schemas import Article, SelectedSense, Sense
 
 sel = SelectedSense(query="강남", sense=Sense(name="방송인 강남", definition="가수 겸 방송인"))
 

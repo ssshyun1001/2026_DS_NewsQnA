@@ -9,7 +9,7 @@
   hyde        질문 + HyDE 가상 기사 문장
   multi       질문 + Multi-Query 변형 질문 2개
   both        HyDE + Multi-Query
-  hybrid      질문 그대로 벡터 검색 + BM25 키워드 검색, RRF로 합침  (실제 서비스 설정, qupict/bm25.py)
+  hybrid      질문 그대로 벡터 검색 + BM25 키워드 검색, RRF로 합침  (실제 서비스 설정, qupict/answer/bm25.py)
               위 4가지는 벡터 검색만 (use_hybrid=False). HyDE + hybrid 비교는 evaluation/retrieval/exp_b_hyde_hybrid.py
 
   검색 엔진: db (Firestore 벡터 검색: topic · 관련/보류 · 기간 조건 안에서 청크 검색, 실제 서비스.
@@ -35,7 +35,7 @@ import time
 
 from evaluation.common import print_table, save_results
 from evaluation.retrieval.qa_set import QAItem, load_qa
-from qupict import db
+from qupict.core import db
 
 # 방식 이름 → (HyDE, Multi-Query, 하이브리드)
 VARIANTS = {"base": (False, False, False), "hyde": (True, False, False), "multi": (False, True, False),
@@ -47,7 +47,7 @@ CHUNKS_PER_SEARCH = 20     # DB 벡터 검색에서 가져올 청크 수 (기사
 def article_ranking_db(topic_id: int, item: QAItem, selected, hyde: bool, multi: bool,
                        hybrid: bool = False) -> list[str]:
     """hybrid=False(기본)면 벡터 검색만. evaluation/retrieval/exp_b_hyde_hybrid.py도 벡터 쪽 순위를 이걸로 만든다."""
-    from qupict.retrieval import search_topic
+    from qupict.answer.retrieval import search_topic
     hits = search_topic(topic_id, item.question, selected, k=CHUNKS_PER_SEARCH,
                         use_hyde=hyde, use_multi_query=multi, use_hybrid=hybrid)
     ranking: list[str] = []
@@ -58,7 +58,7 @@ def article_ranking_db(topic_id: int, item: QAItem, selected, hyde: bool, multi:
 
 
 def article_ranking_faiss(store, articles, item: QAItem, selected, hyde: bool, multi: bool) -> list[str]:
-    from qupict.retrieval import retrieve_relevant_articles, topic_context
+    from qupict.answer.retrieval import retrieve_relevant_articles, topic_context
     found = retrieve_relevant_articles(store, articles, item.question, topic=topic_context(selected),
                                        top_k=RANK_DEPTH, use_hyde=hyde, use_multi_query=multi)
     return [a.link for a in found]
@@ -99,7 +99,7 @@ def run(query: str | None = None, with_faiss: bool = False, qa_path=None,
                 continue
             store = articles = None
             if with_faiss:
-                from qupict.retrieval import build_in_memory_store
+                from qupict.answer.retrieval import build_in_memory_store
                 articles = db.get_topic_articles(record.id, statuses=("관련", "보류"))
                 store = build_in_memory_store(articles) if articles else None
             topics[key] = (record, store, articles)

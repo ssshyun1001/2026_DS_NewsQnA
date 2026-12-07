@@ -7,8 +7,9 @@ import asyncio
 import sys
 
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import db, indexing as I, ocr  # noqa: E402
-from qupict.schemas import Article  # noqa: E402
+from qupict.core import db  # noqa: E402
+from qupict.prepare import indexing as I, ocr
+from qupict.core.schemas import Article  # noqa: E402
 
 
 def box(x, y, w=40, h=20):

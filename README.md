@@ -173,14 +173,17 @@ python web.py                                       # http://127.0.0.1:8000
 ```text
 2026_DS_NewsQnA/
 ├── web.py · run.py · admin.py · evaluate.py   실행 파일
-├── qupict/            파이프라인 (단계 하나 = 파일 하나)
-│   ├── sense.py       ① 의미 구분
-│   ├── collect.py     ② 뉴스 수집
-│   ├── filtering.py   ③ 중복 제거 · 필터링
-│   ├── indexing.py    ④ 청크 · OCR · 임베딩
-│   ├── hot.py         ⑤ 이슈 브리핑
-│   ├── retrieval.py · bm25.py · qa.py   ⑥ 하이브리드 검색 · 답변
-│   └── db.py · llm.py · config.py …
+├── qupict/            파이프라인 (역할별 폴더, 단계 하나 = 파일 하나)
+│   ├── core/          config.py · schemas.py · llm.py · db.py   설정 · 데이터 형태 · LLM · DB 연결
+│   ├── prepare/       뉴스 준비 ①~⑤
+│   │   ├── sense.py       ① 의미 구분
+│   │   ├── collect.py     ② 뉴스 수집
+│   │   ├── filtering.py   ③ 중복 제거 · 필터링
+│   │   ├── indexing.py · ocr.py   ④ 청크 · OCR · 임베딩
+│   │   └── hot.py         ⑤ 이슈 브리핑
+│   ├── answer/        질문 답변 ⑥: retrieval.py · bm25.py · qa.py (하이브리드 검색 · 답변)
+│   ├── utils/         concurrency.py · timing.py · cli.py   동시 실행 · 시간 측정 · 터미널 입력
+│   └── pipeline.py    admin 일괄 처리 (여러 단계를 묶음)
 ├── web/               웹 화면
 ├── evaluation/        실험 · 평가
 │   ├── filtering/     실험 A: 필터링 (정답 라벨 · 중복 제거 확인)

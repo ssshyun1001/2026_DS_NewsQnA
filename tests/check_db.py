@@ -1,5 +1,5 @@
 """
-DB 점검 스크립트: Firestore 연결, 검색 인덱스, 저장·조회 함수(qupict/db.py)가 제대로 동작하는지 확인한다.
+DB 점검 스크립트: Firestore 연결, 검색 인덱스, 저장·조회 함수(qupict/core/db.py)가 제대로 동작하는지 확인한다.
 
 실행 (프로젝트 폴더에서):
     python tests/check_db.py
@@ -24,8 +24,8 @@ if sys.platform.startswith("win"):
     except Exception:
         pass
 
-from qupict import db  # noqa: E402
-from qupict.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense, SenseCandidates  # noqa: E402
+from qupict.core import db  # noqa: E402
+from qupict.core.schemas import Article, ArticleImage, NewsMeta, SelectedSense, Sense, SenseCandidates  # noqa: E402
 
 TEST_QUERY = "__DB점검__"
 TEST_LINK = "https://dbcheck.invalid/"

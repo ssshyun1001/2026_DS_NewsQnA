@@ -32,7 +32,7 @@ _TOKEN_TAGS = ("N", "V", "SL", "SN", "XR")     # 체언 · 용언 · 외국어 �
 
 def tokens(text: str) -> list[str]:
     """BM25에 쓰는 토큰 (실험 exp_b_hyde_hybrid.tokens와 같은 규칙)."""
-    from qupict.filtering import get_kiwi
+    from qupict.prepare.filtering import get_kiwi
 
     return [t.form.casefold() for t in get_kiwi().tokenize(text or "") if t.tag.startswith(_TOKEN_TAGS)]
 
@@ -99,7 +99,7 @@ _lock = threading.Lock()
 
 def topic_index(topic_id: int, statuses: tuple[str, ...]) -> BM25Index:
     """topic의 검색 대상 청크로 만든 BM25 인덱스. 청크 수가 그대로면 만들어 둔 것을 쓴다."""
-    from qupict import db
+    from qupict.core import db
 
     key = (topic_id, tuple(statuses))
     count = db.count_search_chunks(topic_id, statuses)
@@ -118,7 +118,7 @@ def topic_index(topic_id: int, statuses: tuple[str, ...]) -> BM25Index:
 def search(topic_id: int, question: str, limit: int, period_days: Optional[int] = None,
            statuses: tuple[str, ...] = ("관련", "보류")) -> list:
     """topic 안에서 질문 키워드(BM25)로 청크를 최대 limit개 찾는다 (점수 높은 순)."""
-    from qupict import db
+    from qupict.core import db
 
     since, until = db._window(period_days, None)
     return topic_index(topic_id, statuses).rank(question, limit, since, until)

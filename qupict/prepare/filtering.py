@@ -51,11 +51,11 @@ from typing import Literal, Optional
 import numpy as np
 from pydantic import BaseModel, Field
 
-from qupict import timing
-from qupict.config import settings
-from qupict.concurrency import run_parallel
-from qupict.llm import aembed_in_batches, get_embeddings, get_structured_model, llm_slot
-from qupict.schemas import Article, SelectedSense
+from qupict.utils import timing
+from qupict.core.config import settings
+from qupict.utils.concurrency import run_parallel
+from qupict.core.llm import aembed_in_batches, get_embeddings, get_structured_model, llm_slot
+from qupict.core.schemas import Article, SelectedSense
 
 RULE_REJECT_SCORE = -2          # 규칙 점수가 이 값 이하면 '무관' (정답 라벨이 생기면 실험으로 조정)
 LLM_BATCH_SIZE = 8              # LLM 한 번에 판정할 기사 수
@@ -226,7 +226,7 @@ _kiwi_lock = threading.Lock()
 
 
 def get_kiwi():
-    """형태소 분석기 Kiwi (처음 한 번만 만든다. qupict/hot.py도 같은 것을 쓴다).
+    """형태소 분석기 Kiwi (처음 한 번만 만든다. qupict/prepare/hot.py도 같은 것을 쓴다).
 
     Kiwi는 메모리를 약 500MB 쓰고 만드는 데 몇 초 걸린다. 웹 서버에서 여러 사용자가 동시에 처음 부르면
     잠금이 없을 때 각자 하나씩 만들어 메모리가 몇 배가 된다 → 잠금으로 딱 하나만 만들고, 나머지는 기다렸다 같이 쓴다.
@@ -612,7 +612,7 @@ async def filter_articles(
 
 def _labeled_links(topic_id: int) -> set[str]:
     """사람이 정답 라벨을 붙인 기사 link (중복으로 바꾸지 않게 지킬 기사)."""
-    from qupict import db
+    from qupict.core import db
     return db.labeled_links(topic_id)
 
 
@@ -626,7 +626,7 @@ async def dedup_topic(topic_id: int, terms: list[str] | None = None) -> dict[str
     - terms: 검색어·별칭 (SelectedSense.match_terms). content·jaccard 기준에서 검색어가 들어간 문단을 비교한다.
     돌려주는 값: 이번에 새로 중복으로 표시한 {중복 기사 link: 대표 기사 link}
     """
-    from qupict import db
+    from qupict.core import db
 
     new = db.get_topic_articles(topic_id, unjudged_only=True)
     if not new:
@@ -654,7 +654,7 @@ async def filter_topic(
     - 기사 임베딩은 DB에 저장해 두고 다시 계산하지 않는다.
     - redo=True: 규칙·프롬프트를 바꿔서 처음부터 다시 판정할 때 (정답 라벨은 지워지지 않는다)
     """
-    from qupict import db
+    from qupict.core import db
 
     with timing.timed("판정할 기사 불러오기(DB)") as t:
         if redo:

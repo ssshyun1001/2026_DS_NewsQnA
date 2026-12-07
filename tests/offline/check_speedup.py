@@ -5,10 +5,12 @@ LLM·네이버·DB를 실제로 부르지 않는다 (크레딧 0). 실행: pytho
 """
 import asyncio, hashlib, sys, time
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import collect, db, indexing as I, qa as Q, retrieval as R
-from qupict.concurrency import map_parallel, run_parallel
-from qupict.llm import aembed_in_batches
-from qupict.schemas import Article, NewsMeta, Sense, SelectedSense
+from qupict.prepare import collect, indexing as I
+from qupict.core import db
+from qupict.answer import qa as Q, retrieval as R
+from qupict.utils.concurrency import map_parallel, run_parallel
+from qupict.core.llm import aembed_in_batches
+from qupict.core.schemas import Article, NewsMeta, Sense, SelectedSense
 
 
 def vec_of(text: str) -> list[float]:          # 글마다 정해진 가짜 임베딩 (같은 글 → 같은 벡터)
@@ -75,7 +77,7 @@ assert took < 0.4, took                                      # 기사 3건 요�
 print("3 ok: build_article_chunks (예전과 같은 결과·같은 요청 묶음, 동시에)")
 
 # 4) 벡터 검색: 문장별 DB 검색을 동시에 해도 합친 결과(유사도·순서)가 예전과 같다
-from qupict.db import ChunkHit
+from qupict.core.db import ChunkHit
 def hit(link, content, sim): return ChunkHit(content, "body", sim, Article(title=link, link=link))
 table = {0: [hit("a", "x", 0.9), hit("b", "y", 0.5)], 1: [hit("a", "x", 0.95), hit("c", "z", 0.7)],
          2: [hit("b", "y", 0.6), hit("d", "w", 0.6)]}

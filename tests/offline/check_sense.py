@@ -12,8 +12,8 @@ sys.modules["langchain_core.output_parsers"].StrOutputParser = MagicMock()
 sys.modules["langchain_core.prompts"].ChatPromptTemplate = MagicMock()
 sys.modules["langchain_openai"].ChatOpenAI = MagicMock(); sys.modules["langchain_openai"].OpenAIEmbeddings = MagicMock()
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
-from qupict import sense
-from qupict.schemas import Sense
+from qupict.prepare import sense
+from qupict.core.schemas import Sense
 
 def fake_llm(senses=None, exc=None):
     llm = MagicMock()

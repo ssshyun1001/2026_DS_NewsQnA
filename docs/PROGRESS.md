@@ -14,6 +14,7 @@
 | DB | Google Cloud Firestore (GCP `qupict`, 서울 리전 `asia-northeast3`) + 벡터 검색                     |
 | 검색 | Hybrid (벡터 + BM25, RRF) 사용. HyDE · Multi-Query · Reranker는 실험 비교용. DB가 없으면 메모리 버전(벡터만) |
 | 웹 | `python web.py`, Cloud Run 배포 (main merge 시 자동), 최소 0 · 최대 1 인스턴스                          |
+| 코드 구조 | `qupict/core` · `prepare` · `answer` · `utils` (역할별), 실험은 `evaluation/`                                 |
 | 평가 | 실험 A(필터링, 라벨 988건) `evaluation/filtering/`, 실험 B(검색, 골든셋 87문항) `evaluation/retrieval/`    |
 | 테스트 | `python tests/run_offline.py` 18묶음                                                         |
 
@@ -32,7 +33,7 @@
 
 ---
 
-## 2026-12-07: 코드 검토, 실험 폴더 · 결과 파일 정리, 팀 상의 목록
+## 2026-12-07: 코드 검토, qupict · 실험 폴더 · 결과 파일 정리, 팀 상의 목록
 
 - **코드 전체 검토** → 팀이 정할 것과 버그를 [DISCUSSION.md](DISCUSSION.md)에 정리
   - 가장 중요한 것: 배포 사이트는 `IMAGE_TEXT=off`라서 **새 기사의 사진은 OCR하지 않음** (DB에 이미 있는 OCR · VLM 결과만 씀). README 소개와 다름
@@ -49,6 +50,18 @@
   - 결과 폴더 `results` · `results_hyde_hybrid` · `results_image` 세 개 → `evaluation/retrieval/results/` 하나. 중복 확인 md는 `evaluation/filtering/results/`
   - import(`evaluation.filtering…` · `evaluation.retrieval…` · `evaluation.common`), 프로젝트 폴더 찾기(`parents[2]`), 결과 저장 위치, `.dockerignore`, 스크립트 실행 예시 수정.
     `exp_b_hyde_hybrid.py`는 import · 경로 줄만 바꾸고 실험 내용은 그대로
+- **`qupict/` 역할별 폴더**: 파일 17개를 용도에 따라 나눔. 파일 이름과 내용은 그대로, import 경로만 바뀜 (`from qupict.db` → `from qupict.core.db` 등)
+
+| 폴더 | 파일 | 역할 |
+| --- | --- | --- |
+| `qupict/core/` | `config` · `schemas` · `llm` · `db` | 설정 · 데이터 형태 · LLM · DB 연결 |
+| `qupict/prepare/` | `sense` · `collect` · `filtering` · `indexing` · `ocr` · `hot` | 뉴스 준비 ①~⑤ |
+| `qupict/answer/` | `retrieval` · `bm25` · `qa` | 질문 답변 ⑥ |
+| `qupict/utils/` | `concurrency` · `timing` · `cli` | 도우미 |
+| `qupict/` | `pipeline` | admin 일괄 처리 |
+
+  - **팀원 주의**: 예전 경로로 import하는 브랜치는 이 변경을 받은 뒤 import를 고쳐야 함. 고치는 중인 `qupict/` 파일이 있으면 merge 때 충돌 가능
+  - 실행 확인: 모듈 17개 import, `run.py` · `admin.py` · `evaluate.py` · 실험 스크립트 `--help`, `web.py`를 켜서 화면 · `/api/info` · 정적 파일 응답 확인
 - **결과 파일 이름**: `날짜_실험_무엇을_기법` 형식으로 (내용을 열어 확인한 뒤 정함, 영문만)
 
 | 예전 | 지금 |
@@ -133,7 +146,7 @@
 - **위치**: Firestore `(default)`, 서울 `asia-northeast3`, Native · Standard. 동시 연결 한도 없음, 1주일 안 써도 안 멈춤
 - **속도** (로컬 → 서울): 문서 읽기 약 66ms, 벡터 검색 약 0.1~0.2초
 - **비용**: 무료 한도 하루 읽기 5만 · 쓰기 2만 · 저장 1GiB. 질문 1번 ≈ 읽기 100~250
-- **코드**: `qupict/db.py`를 Firestore로 다시 씀 (함수 이름 · 인자 그대로). 흩어져 있던 SQL 조회(현황 · 남은 일 세기 · Top 5 · 실험용)도 `db.py` 함수로 모음. `schema.sql` · `docker-compose.yml` 삭제
+- **코드**: `qupict/core/db.py`를 Firestore로 다시 씀 (함수 이름 · 인자 그대로). 흩어져 있던 SQL 조회(현황 · 남은 일 세기 · Top 5 · 실험용)도 `db.py` 함수로 모음. `schema.sql` · `docker-compose.yml` 삭제
 - **벡터 검색**: `find_nearest`(코사인, 정확한 KNN). 청크의 `search_keys`("topic id:판정")와 발행일로 거른 뒤 찾음. 유사도 = 1 − 거리 (pgvector 값과 같음)
 - **데이터 이전**: `tools/migrate_supabase_to_firestore.py`로 6,355건 (임베딩 · topic id 그대로). 14개 topic 모두 벡터 검색 결과가 예전과 같은 청크 · 같은 순서(유사도 차 0.0001 이하)
 - **바뀐 값**: `image_id` 숫자 → 문자열(`"기사키/이미지키"`), `DATABASE_URL` → `FIRESTORE_PROJECT=qupict`, 실험 B 엔진 이름 `pgvector` → `db`
@@ -160,7 +173,7 @@
     ③ RRF        청크 점수 = Σ 1 / (60 + 순위)
     → 상위 5개 청크로 답변
   ```
-- **파일**: `qupict/bm25.py` 새로 추가, `retrieval.py` 기본값 Hybrid, `db.py`에 `search_chunk_rows` · `count_search_chunks`, `web.py`는 준비 끝나면 `warm_up_search`로 키워드 인덱스를 미리 만듦, `exp_b_retrieval.py`에 `hybrid` 추가
+- **파일**: `qupict/answer/bm25.py` 새로 추가, `retrieval.py` 기본값 Hybrid, `db.py`에 `search_chunk_rows` · `count_search_chunks`, `web.py`는 준비 끝나면 `warm_up_search`로 키워드 인덱스를 미리 만듦, `exp_b_retrieval.py`에 `hybrid` 추가
 - **확인** (방송인 강남 "강남이 괌에서 무슨 일을 했어?"): 벡터만 1개 → Hybrid 5개. 키워드 인덱스 처음 약 7초, 이후 질문 약 1.4초
 - **알아 둘 점**
   - 키워드 인덱스는 topic마다 서버 메모리. 검색 대상 청크 수가 바뀌면 자동으로 다시 만듦. 실패하면 벡터 결과만으로 답함
@@ -353,7 +366,7 @@
 
 - **의미 후보 프롬프트** (`8d61396`): 방송인 강남에 LLM이 지어낸 본명("전형수")이 별칭 · 정의로 들어가던 문제. 정의에 본명 · 나이 금지, 별칭에 본명 · 뜻이 여러 개인 일반 단어("사과") · 1~2글자 약자 금지
 - **웹 페이지 초안** (`7e778f2`)
-- 속도 측정 (`evaluation/benchmark.py`): 예전 Supabase는 새 연결 약 1.4~1.6초, 쿼리 약 80ms → `qupict/concurrency.py`의 동시 요청 상한 근거
+- 속도 측정 (`evaluation/benchmark.py`): 예전 Supabase는 새 연결 약 1.4~1.6초, 쿼리 약 80ms → `qupict/utils/concurrency.py`의 동시 요청 상한 근거
 
 ## 2026-11-09: 실행 파일 분리, JSON 라벨링, 의미 기반 검색
 

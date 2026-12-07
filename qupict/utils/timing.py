@@ -6,7 +6,7 @@
 
 코드에서 쓰는 법
 
-    from qupict import timing
+    from qupict.utils import timing
 
     with timing.timed("본문 크롤링") as t:      # with 블록 안의 시간을 잰다 (await 기다린 시간 포함)
         articles = await crawl_articles(metas)

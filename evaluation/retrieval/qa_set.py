@@ -108,7 +108,7 @@ _DRAFT_PROMPT = """\
 
 
 def draft_qa(title: str, content: str, target: str) -> tuple[str, str] | None:
-    from qupict.llm import get_structured_model
+    from qupict.core.llm import get_structured_model
     try:
         llm = get_structured_model(_QADraft)
         d: _QADraft = llm.invoke([("system", _DRAFT_PROMPT.format(target=target)),
@@ -244,7 +244,7 @@ def _normalize(text: str) -> str:
 
 def db_lookup(query: str, links: list[str]) -> tuple[list[str], list[EvidenceRow]]:
     """(그 검색어의 topic 의미 이름들, 근거 기사가 들어 있는 topic · 판정). DB는 읽기만 한다."""
-    from qupict import db
+    from qupict.core import db
     # 기사 대신 기사 속 이미지 주소를 적은 근거는 db.evidence_lookup이 그 이미지가 실린 기사로 바꿔 준다 (image_of)
     senses, rows, image_of = db.evidence_lookup(query, links)
     if not links:
