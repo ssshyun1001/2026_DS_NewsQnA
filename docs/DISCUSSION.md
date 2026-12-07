@@ -6,6 +6,7 @@
 - **A. 서비스 · 코드**: OCR 방식 등 서비스 동작에 대한 결정
 - **B. 코드 정리(CLEANUP.md)**: 정리 목록 중 아직 남은 결정
 - **C. 공유만**: 상의 없이 고쳐도 되는 버그 (누가 고칠지만 정하면 됨)
+- **D. 12-07 구조 변경 안내**: 폴더 · 파일 이름이 바뀐 것 (작업 중인 브랜치가 있으면 꼭 확인)
 
 ---
 
@@ -31,7 +32,7 @@
 | 1장 읽는 시간, CPU 스레드 12개 | 7~9초 |
 
 - 측정용 이미지: 1200×800, 글자 10줄. 시간의 대부분은 "글자 위치 찾기(detect)" 단계입니다
-  (스레드 1개 기준 detect 5~15초, 글자 읽기 1~2초). `qupict/ocr.py` 주석의 "CPU면 1~3초"보다 훨씬 느립니다.
+  (스레드 1개 기준 detect 5~15초, 글자 읽기 1~2초). `qupict/prepare/ocr.py` 주석의 "CPU면 1~3초"보다 훨씬 느립니다.
 - 배포 서버는 메모리 2GiB · CPU 1개 · 최대 1대입니다. 웹 서버 · 대화 · 검색 인덱스까지 합치면 2GiB를 넘을 가능성이 큽니다.
   메모리를 넘으면 서버가 다시 켜지고, 접속 중인 사용자의 작업과 대화가 모두 사라집니다.
 - OCR은 관련 기사당 최대 2장입니다. 관련 기사가 100건이면 최대 200장이라 CPU 1개로는 수십 분이 걸립니다.
@@ -63,15 +64,15 @@
 
 **상황**
 
-- 팀에서 "확실히 관련된 근거만 쓰도록" 유사도 기준을 0.5로 정했습니다(`config.py`).
-- Hybrid 검색은 벡터 결과만 0.5로 거르고, **BM25(키워드) 결과는 단어 하나만 겹쳐도 그대로 합칩니다**(`retrieval.py` `search_topic`).
+- 팀에서 "확실히 관련된 근거만 쓰도록" 유사도 기준을 0.5로 정했습니다(`qupict/core/config.py`).
+- Hybrid 검색은 벡터 결과만 0.5로 거르고, **BM25(키워드) 결과는 단어 하나만 겹쳐도 그대로 합칩니다**(`qupict/answer/retrieval.py` `search_topic`).
   그래서 0.5 미만인 청크도 답변 근거로 들어갈 수 있습니다.
 - `web.py` 주석에도 "하이브리드 검색은 검색어 단어만 겹쳐도 청크를 찾아와서 '검색 0개'가 거의 안 걸린다"고 적혀 있습니다.
 - 실험 B의 Recall@5 0.621은 이 동작 그대로 잰 값입니다. 기준을 BM25에도 걸면 수치가 바뀔 수 있어 실험을 다시 해야 합니다.
 
 **선택지**
 
-1. 지금 동작이 의도한 것 → 문서(README · `config.py` 주석)만 "0.5는 벡터 검색에만 적용"으로 고침
+1. 지금 동작이 의도한 것 → 문서(README · `qupict/core/config.py` 주석)만 "0.5는 벡터 검색에만 적용"으로 고침
 2. BM25에도 최소 기준(최소 점수 또는 겹치는 단어 수)을 두고 실험 B를 다시 돌림
 
 **정할 것**
@@ -102,7 +103,7 @@
 
 **상황**
 
-- 답변 프롬프트 3번 규칙은 "[참고 기사]에 없는 내용은 일반 지식으로 보충해도 된다"입니다(`qa.py`). 출처 표시만 금지합니다.
+- 답변 프롬프트 3번 규칙은 "[참고 기사]에 없는 내용은 일반 지식으로 보충해도 된다"입니다(`qupict/answer/qa.py`). 출처 표시만 금지합니다.
 - README는 서비스를 "근거 기반 질의응답 · 찾고 싶은 뉴스만 근거로"라고 소개합니다.
 - 발표에서 "기사에 없는 내용은 왜 답했냐"는 질문이 나올 수 있습니다.
 
@@ -168,8 +169,8 @@
 **상황**
 
 - 내용이 오래됐습니다.
-  - 제목이 "실험 전까지"입니다. (12-07에 폴더 구조의 `evaluation/` 부분과 지운 `qa_set.yaml` 표기만 고침)
-  - `web.py` · `admin.py` · `evaluate.py` · `hot.py` · `ocr.py` · `bm25.py` 등 지금 파일이 빠져 있습니다.
+  - 제목이 "실험 전까지"입니다. (12-07에 폴더 구조의 `qupict/` · `evaluation/` 부분과 지운 `qa_set.yaml` 표기만 고침)
+  - 실행 파일 중 `web.py` · `admin.py` · `evaluate.py` 설명이 빠져 있습니다.
   - "DB 담당에게" 부분은 PostgreSQL 시절 내용입니다(`TEXT[]`, `JSONB`). 지금은 Firestore입니다.
 - 대부분은 README와 겹칩니다(폴더 구조, DB 컬렉션 표).
 - **STRUCTURE.md에만 있는 내용**은 "정해 둔 규칙" 목록입니다: 기사는 link 기준 한 번만 저장, 중복은 `duplicate_of` 하나로 표시,
@@ -204,7 +205,25 @@
 
 | 위치 | 문제 | 고치는 방법 | 담당 |
 | --- | --- | --- | --- |
-| `qupict/filtering.py` `llm_verify` | LLM이 답하지 않은 기사를 `while True`로 **끝없이** 다시 묻는다. API 키 만료 · 게이트웨이 장애 · 모델이 계속 거부하는 기사가 있으면 준비가 영원히 멈추고, 같은 검색어를 준비하려는 다른 사용자도 같이 멈춘다 (`_topic_lock`) | 최대 회차(예: 5회)를 두고, 그래도 답이 없으면 '보류'로 처리 | |
-| `qupict/qa.py` `_CITE_RE` | 괄호 없는 "관련 **기사 3**건"도 기사 3 인용으로 센다. 이 값으로 출처 목록과 "DB 기사로 먼저 답할지"(`NotInDbYet`)를 정함 | 화면(`app.js` `citeHtml`)처럼 `(기사 N)` 괄호 형태만 찾기 | |
-| `web.py`, `qupict/bm25.py` | 서버 메모리의 캐시가 지워지지 않고 계속 늘어남: `_candidates` · `_topic_locks` · `_query_locks` · `_recent_prepared` · BM25 `_cache`(topic마다 청크 본문 전체). 2GiB 서버에서 오래 켜 두면 메모리 부족 가능 | 크기 상한(LRU) 또는 오래된 것 지우기 | |
+| `qupict/prepare/filtering.py` `llm_verify` | LLM이 답하지 않은 기사를 `while True`로 **끝없이** 다시 묻는다. API 키 만료 · 게이트웨이 장애 · 모델이 계속 거부하는 기사가 있으면 준비가 영원히 멈추고, 같은 검색어를 준비하려는 다른 사용자도 같이 멈춘다 (`_topic_lock`) | 최대 회차(예: 5회)를 두고, 그래도 답이 없으면 '보류'로 처리 | |
+| `qupict/answer/qa.py` `_CITE_RE` | 괄호 없는 "관련 **기사 3**건"도 기사 3 인용으로 센다. 이 값으로 출처 목록과 "DB 기사로 먼저 답할지"(`NotInDbYet`)를 정함 | 화면(`app.js` `citeHtml`)처럼 `(기사 N)` 괄호 형태만 찾기 | |
+| `web.py`, `qupict/answer/bm25.py` | 서버 메모리의 캐시가 지워지지 않고 계속 늘어남: `_candidates` · `_topic_locks` · `_query_locks` · `_recent_prepared` · BM25 `_cache`(topic마다 청크 본문 전체). 2GiB 서버에서 오래 켜 두면 메모리 부족 가능 | 크기 상한(LRU) 또는 오래된 것 지우기 | |
 | `web.py` → `run.py` | 웹 서버가 터미널 실행 파일(`run.py`)에서 `prepare_topic` 등을 가져다 씀 | 공용 함수를 `qupict/pipeline.py`로 옮기기 (동작은 그대로) | |
+
+---
+
+## D. 12-07 구조 변경 안내 (상의 아님, 꼭 확인)
+
+자세한 내용은 [PROGRESS.md](PROGRESS.md)의 2026-12-07 항목에 있습니다.
+
+| 바뀐 것 | 예전 | 지금 |
+| --- | --- | --- |
+| 서비스 코드 폴더 | `qupict/*.py` 17개가 한 폴더 | `qupict/core/` (config · schemas · llm · db) · `qupict/prepare/` (sense · collect · filtering · indexing · ocr · hot) · `qupict/answer/` (retrieval · bm25 · qa) · `qupict/utils/` (concurrency · timing · cli) · `qupict/pipeline.py` |
+| 실험 폴더 | `evalset/` · `experiments/` | `evaluation/filtering/` (실험 A · 중복 확인) · `evaluation/retrieval/` (실험 B · 유사도 확인) · `evaluation/common.py` · `evaluation/benchmark.py` |
+| 결과 폴더 | `experiments/results` · `results_hyde_hybrid` · `results_image` | `evaluation/retrieval/results/` 하나 (중복 확인 md는 `evaluation/filtering/results/`) |
+| 결과 파일 이름 | `exp_b_retrieval_20261116_1624` 등 | `날짜_실험_무엇을_기법` (예: `20261116_expB_retrieval_base_hyde_reranker`) |
+
+- **import가 바뀌었습니다.** 예: `from qupict.db import …` → `from qupict.core.db import …`, `from evalset.exp_a_filtering …` → `from evaluation.filtering.exp_a_filtering …`
+- 작업 중인 브랜치에서 `qupict/`나 실험 파일을 고치고 있다면, 이 변경을 받은 뒤 merge 충돌과 import를 확인해 주세요.
+- 실행 명령도 바뀌었습니다. 예: `python experiments/check_dedup.py` → `python evaluation/filtering/check_dedup.py`. `python evaluate.py …` · `python web.py` · `python run.py …` · `python admin.py …`는 그대로입니다.
+- 파일 내용(로직)은 바꾸지 않았고, 오프라인 테스트 18묶음 통과와 `web.py` 실행을 확인했습니다.
