@@ -1,7 +1,8 @@
 """
 실험 공통 도구: 지표 계산, 결과 저장, 표 출력
 
-결과는 experiments/results/에 "실험이름_날짜시각.json"과 ".csv"로 저장한다.
+결과는 "실험이름_날짜시각.json"과 ".csv"로 저장한다. 기본 폴더는 evaluation/retrieval/results/
+(실험 A는 results_dir로 evaluation/filtering/results/를 넘긴다).
 (검색 결과는 날짜마다 달라지므로 언제 돌린 결과인지 파일 이름에 남긴다)
 """
 from __future__ import annotations
@@ -12,7 +13,7 @@ from dataclasses import asdict, dataclass, is_dataclass
 from datetime import datetime
 from pathlib import Path
 
-RESULTS_DIR = Path(__file__).resolve().parent / "results"
+RESULTS_DIR = Path(__file__).resolve().parent / "retrieval" / "results"   # 실험 B(검색) 결과 기본 위치
 
 
 @dataclass
@@ -74,7 +75,7 @@ class BinaryScores:
 
 def save_results(name: str, rows: list[dict], meta: dict | None = None,
                  results_dir: Path | None = None) -> tuple[Path, Path]:
-    """결과를 JSON(설정 포함)과 CSV(표)로 저장한다. results_dir: 저장 폴더 (기본 experiments/results)"""
+    """결과를 JSON(설정 포함)과 CSV(표)로 저장한다. results_dir: 저장 폴더 (기본 evaluation/retrieval/results)"""
     out = RESULTS_DIR if results_dir is None else results_dir
     out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M")

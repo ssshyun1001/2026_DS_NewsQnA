@@ -1,7 +1,7 @@
 """
 [5단계] 하이브리드 검색의 키워드(BM25) 쪽 + 두 순위 합치기(RRF)
 
-experiments/exp_b_hyde_hybrid.py의 "hybrid" 방식을 서비스(search_topic)에 쓰도록 옮겼다.
+evaluation/retrieval/exp_b_hyde_hybrid.py의 "hybrid" 방식을 서비스(search_topic)에 쓰도록 옮겼다.
   실험 결과 (골든셋 87문항, 2026-11-16): Recall@5 / MRR / 질문당 시간
     base    0.333 / 0.280 / 0.93초      hyde         0.402 / 0.337 / 2.38초
     hybrid  0.609 / 0.508 / 0.93초      hyde_hybrid  0.598 / 0.501 / 2.39초

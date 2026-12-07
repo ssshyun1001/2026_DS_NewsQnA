@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))   # 이 파일을 바로 실행할 때도 프로젝트 폴더를 찾게
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))   # 이 파일을 바로 실행할 때도 프로젝트 폴더를 찾게
 
 from qupict.config import settings
 from qupict.llm import get_embeddings
@@ -116,7 +116,7 @@ def show_question(topic_id: int, selected: SelectedSense, question: str,
 
 
 def main_question(query: str, sense_name: str, question: str) -> None:
-    from experiments.qa_set import load_qa
+    from evaluation.retrieval.qa_set import load_qa
     from qupict import db
 
     record = db.get_topic(query, sense_name)
@@ -133,7 +133,7 @@ def main_question(query: str, sense_name: str, question: str) -> None:
 
 def qa_report(query: str | None = None, qa_path=None) -> tuple[list[dict], list[dict]]:
     """(요약 행, 질문별 행). 질문별: 방식마다 정답 근거 최고 유사도·순위."""
-    from experiments.qa_set import load_qa
+    from evaluation.retrieval.qa_set import load_qa
     from qupict import db
 
     per_question: list[dict] = []
@@ -172,11 +172,11 @@ def qa_report(query: str | None = None, qa_path=None) -> tuple[list[dict], list[
 
 
 def main_qa(query: str | None = None, qa_path=None) -> None:
-    from experiments.common import print_table, save_results
-    from experiments.qa_set import load_qa
+    from evaluation.common import print_table, save_results
+    from evaluation.retrieval.qa_set import load_qa
 
     if not load_qa(qa_path, query=query):
-        print("질문 세트가 없습니다. experiments/qa_set.csv에 질문을 넣거나 python evaluate.py make-qa 로 만드세요.")
+        print("질문 세트가 없습니다. evaluation/retrieval/qa_set.csv에 질문을 넣거나 python evaluate.py make-qa 로 만드세요.")
         return
     summary, per_question = qa_report(query, qa_path)
     if not per_question:

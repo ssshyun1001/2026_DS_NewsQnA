@@ -1,7 +1,7 @@
 # 실험 B (이미지 질문) — base / HyDE / Hybrid / HyDE + Hybrid
 
-- 실행: 2026-11-29 14:52 · `python experiments/exp_b_image.py`
-- 결과 파일: `exp_b_image_20261129_1452.json` / `.csv`. 같은 설정으로 한 번 더 돌린 결과가 `exp_b_image_20261129_1447.*`에 있다(재현성 확인용).
+- 실행: 2026-11-29 14:52 · `python evaluation/retrieval/exp_b_image.py`
+- 결과 파일: `20261129_expB_image_questions_base_hyde_bm25hybrid.json` / `.csv`. 같은 설정으로 한 번 더 돌린 결과가 `20261129_expB_image_questions_base_hyde_bm25hybrid_repro.*`에 있다(재현성 확인용).
 - 질문: 사진·도표·포스터 속 글자(OCR)로만 답할 수 있는 질문 **26개**. 같은 26개를 두 질문 세트로 돌렸다.
   - `original`: `qa_set.csv`(정돈된 질문)
   - `varied`: `qa_set_hyde_hybrid_varied.csv`(구어체·줄임말 질문)

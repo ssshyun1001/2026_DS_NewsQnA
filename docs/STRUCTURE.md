@@ -1,5 +1,8 @@
 # QuPicT 파일 구성 (실험 전까지)
 
+> **12-07**: 폴더 구조의 `evaluation/` 부분만 지금 기준으로 고쳤습니다. 나머지(웹 · 이슈 브리핑 · OCR 파일, "DB 담당에게"의 PostgreSQL 설명 등)는
+> 예전 내용입니다. 이 문서를 지울지 고칠지는 [DISCUSSION.md](DISCUSSION.md) B-2에서 정합니다.
+
 범위: 0단계 의미 선택 → 1단계 수집 → 2·3단계 필터링 → 4단계 DB·임베딩 → 5단계 답변.
 웹사이트와 실험은 나중에 추가합니다.
 
@@ -26,22 +29,24 @@
 │   ├── bm25.py           [5단계] 하이브리드의 키워드(BM25) 검색 · RRF 합치기
 │   └── qa.py             [5단계] 근거 기반 답변 + 출처
 │
-├── evalset/              정답 JSON 평가셋 (DB 사용 안함)
-│   ├── build_labeled_set.py  라벨링 → labeled_set_N.json (검색어 단위로 나눔)
-│   ├── exp_a_filtering.py    실험 A: 필터링 방법 비교 (labeled_set_*.json 기준, 결과 evalset/results/)
-│
-├── experiments/          [7단계] 실험 (python evaluate.py exp-b / make-qa / sim)
-│   ├── exp_b_retrieval.py  실험 B: 검색 방식 비교
-│   ├── qa_set.py / .yaml   실험 B 질문 세트
-│   ├── similarity.py       유사도 확인 (기준값 없이 청크 유사도 보기)
-│   └── common.py           지표 계산, 결과 저장
+├── evaluation/           [7단계] 실험 · 평가 (python evaluate.py exp-a / exp-b / make-qa / sim)
+│   ├── filtering/            실험 A: 필터링 (정답 JSON 평가셋, DB 사용 안함)
+│   │   ├── build_labeled_set.py  라벨링 → labeled_set_N.json (검색어 단위로 나눔)
+│   │   ├── exp_a_filtering.py    필터링 방법 비교 (labeled_set_*.json 기준, 결과 results/)
+│   │   └── check_dedup.py        중복 제거 확인
+│   ├── retrieval/            실험 B: 검색
+│   │   ├── exp_b_*.py            검색 방식 비교 (벡터 · HyDE · Multi-Query · Reranker · Hybrid · 이미지 질문)
+│   │   ├── qa_set.py / .csv      질문 세트
+│   │   └── similarity.py         유사도 확인 (기준값 없이 청크 유사도 보기)
+│   ├── common.py             지표 계산, 결과 저장
+│   └── benchmark.py          단계별 속도 측정
 │
 └── tests/                오프라인 테스트 (python tests/run_offline.py, 크레딧 0)
 ```
 
 | 파일 | 하는 일 | 실행 | 같은 일을 하는 run.py 명령 |
 | --- | --- | --- | --- |
-| `evalset/build_labeled_set.py` | 검색어 반복 입력(q=종료) → LLM 의미 고르기 → 수집 → 중복 제거 → 최신 대표 기사 150건에 1 관련 / 2 무관 라벨 → `evalset/labeled_set_N.json`에 검색어 단위로 나눠 누적 | `python evalset/build_labeled_set.py` | `run.py label` (DB에 저장) |
+| `evaluation/filtering/build_labeled_set.py` | 검색어 반복 입력(q=종료) → LLM 의미 고르기 → 수집 → 중복 제거 → 최신 대표 기사 150건에 1 관련 / 2 무관 라벨 → `evaluation/filtering/labeled_set_N.json`에 검색어 단위로 나눠 누적 | `python evaluation/filtering/build_labeled_set.py` | `run.py label` (DB에 저장) |
 
 - 예전 "검증 키워드" 자리는 **고른 의미 이름**(예: `방송인 강남`)이 대신합니다.
 

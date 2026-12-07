@@ -915,7 +915,7 @@ def articles_by_links(links: list[str]) -> list[dict]:
 
 
 def evidence_lookup(query: str, links: list[str]) -> tuple[list[str], list[tuple], dict[str, str]]:
-    """실험용 정답 근거 확인 (experiments/qa_set.db_lookup).
+    """실험용 정답 근거 확인 (evaluation/retrieval/qa_set.db_lookup).
     돌려주는 값: (그 검색어의 topic 의미 이름들, [(기사 link, 의미 이름, 판정, 대표 기사 link)], {이미지 주소: 기사 link})
     근거로 기사 대신 기사 속 이미지 주소를 적은 경우 그 이미지가 실린 기사를 찾는다 (주소 뒤 ?type=... 은 무시)."""
     topics = list_topics(query)

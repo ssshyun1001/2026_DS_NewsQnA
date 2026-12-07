@@ -1,4 +1,8 @@
-# 코드 정리 목록 (2026-11-27 확인, 12-06 갱신)
+# 코드 정리 목록 (2026-11-27 확인, 12-06 갱신, 12-07 완료 확인)
+
+> **12-07**: 상의 항목을 빼면 이 목록의 할 일은 모두 끝났습니다. 남은 상의 항목(`20261112_expA_llm_verdict_reasons.csv`)과
+> 이 문서를 지울지는 [DISCUSSION.md](DISCUSSION.md) B-1 · B-3에서 정합니다.
+> 12-07에 `evalset/` · `experiments/`가 `evaluation/`으로 바뀌어서, 아래 경로는 새 위치로 고쳐 두었습니다.
 
 불필요한 파일 · 코드를 정리하기 전에 팀이 같이 보는 체크리스트입니다.
 확인 방법: git에 올라간 모든 파일을 대상으로 import · 파일 이름 참조를 검색했고, 깨진 import는 없습니다.
@@ -12,22 +16,22 @@
 
 | 파일 | 이유 | 같이 할 일 |
 | --- | --- | --- |
-| `old/` 4개 (`_common.py`, `debug_similarity.py`, `eval_filter.py`, `eval_retrieval.py`) | 어디서도 import하지 않음. 다른 코드의 "여기서 옮겼다" 주석에만 이름이 남아 있음. 기능은 `evalset/` · `experiments/`로 옮겨짐 | `evalset/build_labeled_set.py` · `experiments/similarity.py` 주석, `docs/STRUCTURE.md`의 `old/` 설명 정리 |
+| `old/` 4개 (`_common.py`, `debug_similarity.py`, `eval_filter.py`, `eval_retrieval.py`) | 어디서도 import하지 않음. 다른 코드의 "여기서 옮겼다" 주석에만 이름이 남아 있음. 기능은 `evalset/` · `experiments/`로 옮겨짐 | `evaluation/filtering/build_labeled_set.py` · `evaluation/retrieval/similarity.py` 주석, `docs/STRUCTURE.md`의 `old/` 설명 정리 |
 | `tests/offline/check_old.py` | `old/`만 시험함 | 테스트가 19 → 18묶음 → README · PROGRESS 숫자 수정 |
 | `tools/migrate_supabase_to_firestore.py` | Supabase → Firestore 이전용 일회성 도구. 이전은 끝났고 `psycopg`가 requirements에 없어 지금은 실행도 안 됨 | README 구조 · `.dockerignore`의 `tools/` 줄 정리 |
-| `experiments/qa_set_hyde_hybrid.csv` | `qa_set.csv`와 **내용이 완전히 같음** (BOM · 줄바꿈만 다름) | `exp_b_hyde_hybrid.py`가 `qa_set.csv`를 읽도록 바꾼 뒤 삭제 |
-| `evalset/results/exp_a_filtering_20261111_0009.csv/json` | 3개 검색어만 라벨링했을 때의 중간 결과. 최종 결과는 `…20261113_0456` | 없음 |
+| `evaluation/retrieval/qa_set_hyde_hybrid.csv` | `qa_set.csv`와 **내용이 완전히 같음** (BOM · 줄바꿈만 다름) | `exp_b_hyde_hybrid.py`가 `qa_set.csv`를 읽도록 바꾼 뒤 삭제 |
+| `evaluation/filtering/results/exp_a_filtering_20261111_0009.csv/json` | 3개 검색어만 라벨링했을 때의 중간 결과. 최종 결과는 `20261113_expA_filtering_6methods` | 없음 |
 
 ## 2. 정해야 할 파일 (12-06 결정)
 
 | 파일 | 상황 | 결정 |
 | --- | --- | --- |
-| `evalset/results/verdict_reasons_20261112.csv` | 어디서도 읽거나 언급하지 않음. 실험 A의 사람 라벨 · 모델 판정 · 판정 근거 표 (279행). 만든 스크립트는 없음 | 팀원과 이야기한 뒤 삭제 |
-| `evalset/results/llm_cache.json` | 실험 A를 다시 돌릴 때 LLM 비용을 0으로 만드는 캐시 | 유지 |
-| `experiments/results/exp_b_retrieval_20261116_0026` · `_1624` | PROGRESS 실험 B 표 / README Reranker 수치의 출처 | 유지 |
-| `experiments/exp_b_hyde_hybrid.py` | 최종 검색 방식을 정한 실험. BM25를 직접 구현(`BM25Index`, `tokens`, `fuse`)해서 `qupict/bm25.py`와 겹침 | 유지. 실험 당시 코드 그대로 둔다 (`exp_b_image.py`도 이 파일을 씀) |
-| `experiments/benchmark.py` | 11-10 속도 측정 도구 | 유지. Firestore 기준으로 고침 (설명 · 5단계 DB 왕복, 예전 코드 호환 부분 삭제) |
-| `experiments/check_dedup.py` | 중복 제거 확인용 단독 도구 | 유지 |
+| `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv` | 어디서도 읽거나 언급하지 않음. 실험 A의 사람 라벨 · 모델 판정 · 판정 근거 표 (279행). 만든 스크립트는 없음 | 팀원과 이야기한 뒤 삭제 |
+| `evaluation/filtering/results/llm_cache.json` | 실험 A를 다시 돌릴 때 LLM 비용을 0으로 만드는 캐시 | 유지 |
+| `evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_multiquery` · `20261116_expB_retrieval_base_hyde_reranker` | PROGRESS 실험 B 표 / README Reranker 수치의 출처 | 유지 |
+| `evaluation/retrieval/exp_b_hyde_hybrid.py` | 최종 검색 방식을 정한 실험. BM25를 직접 구현(`BM25Index`, `tokens`, `fuse`)해서 `qupict/bm25.py`와 겹침 | 유지. 실험 당시 코드 그대로 둔다 (`exp_b_image.py`도 이 파일을 씀) |
+| `evaluation/benchmark.py` | 11-10 속도 측정 도구 | 유지. Firestore 기준으로 고침 (설명 · 5단계 DB 왕복, 예전 코드 호환 부분 삭제) |
+| `evaluation/filtering/check_dedup.py` | 중복 제거 확인용 단독 도구 | 유지 |
 
 ## 3. 파일 안에서 정리할 코드
 
@@ -53,8 +57,8 @@
 ## 체크리스트
 
 - [x] 1. 지워도 되는 파일 삭제 + 같이 할 일
-- [x] 2. 정해야 할 파일 결정 (`verdict_reasons_20261112.csv`만 팀원과 이야기한 뒤 삭제)
+- [x] 2. 정해야 할 파일 결정 (`20261112_expA_llm_verdict_reasons.csv`만 팀원과 이야기한 뒤 삭제)
 - [x] 3. 코드 정리
 - [x] 4. `.dockerignore`에 `venv/` 추가
 - [x] `python tests/run_offline.py` 통과 확인 (18묶음)
-- [ ] README · PROGRESS의 테스트 수 · 폴더 구조 갱신
+- [x] README · PROGRESS의 테스트 수 · 폴더 구조 갱신 (12-07 확인: PROGRESS 18묶음, README 폴더 구조에 `old/` · `tools/` 없음)

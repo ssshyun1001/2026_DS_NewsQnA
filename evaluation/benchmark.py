@@ -1,9 +1,9 @@
 """
 속도 벤치마크: 최적화 전·후를 "같은 입력"으로 비교한다 (DB에는 쓰지 않는다. 팀 공용 Firestore를 건드리지 않음)
 
-    python experiments/benchmark.py --target 강남 --save-metas m.json --out before.json   처음: 검색 결과 저장
-    python experiments/benchmark.py --target 강남 --metas m.json --out after.json         다음: 같은 기사 목록으로
-    python experiments/benchmark.py --compare before.json after.json                      두 결과 비교 (시간 + 내용)
+    python evaluation/benchmark.py --target 강남 --save-metas m.json --out before.json   처음: 검색 결과 저장
+    python evaluation/benchmark.py --target 강남 --metas m.json --out after.json         다음: 같은 기사 목록으로
+    python evaluation/benchmark.py --compare before.json after.json                      두 결과 비교 (시간 + 내용)
 
 왜 run.py로 재지 않나: run.py는 한 번 수집한 기사를 DB에서 재사용하므로, 같은 검색어로 두 번째 돌리면
 크롤링·판정을 건너뛰어 공정한 비교가 안 된다. 그래서 단계 함수를 DB 없이(메모리에서) 직접 부른다.
@@ -13,7 +13,7 @@
   3) 필터링             filter_articles                    (임베딩 → 중복 → 규칙 → LLM, 메모리 버전)
   4) 인덱싱             describe_images_many(최대 --images장) + build_article_chunks
   5) DB 왕복            Firestore 문서 하나 읽기 3번 · topic 기사 불러오기   (읽기만)
-  6) 질문 답변          search_topic(DB에 저장된 topic, Hybrid) + generate_answer_from_chunks  (experiments/qa_set.csv 질문)
+  6) 질문 답변          search_topic(DB에 저장된 topic, Hybrid) + generate_answer_from_chunks  (evaluation/retrieval/qa_set.csv 질문)
 
 준비물: FIRESTORE_PROJECT와 Google 로그인(gcloud auth application-default login), DB에 --target topic이 있어야 한다.
 4)의 이미지 글은 LLM 설명(VLM)으로 잰다 (서비스 기본인 OCR과 다름).
@@ -62,7 +62,7 @@ def _pick_topic(query: str, sense_name: str | None) -> db.TopicRecord:
 
 
 def _questions(query: str, sense_name: str, n: int) -> list[str]:
-    from experiments.qa_set import load_qa
+    from evaluation.retrieval.qa_set import load_qa
     return [item.question for item in load_qa(query=query) if item.sense == sense_name][:n]
 
 
@@ -211,7 +211,7 @@ def compare(before_path: str, after_path: str) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="python experiments/benchmark.py")
+    p = argparse.ArgumentParser(prog="python evaluation/benchmark.py")
     p.add_argument("--target", help="검색어 (DB에 저장된 topic)")
     p.add_argument("--sense", help="의미 이름 (생략하면 그 검색어의 첫 topic)")
     p.add_argument("--days", type=int, default=30)

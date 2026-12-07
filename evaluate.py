@@ -2,14 +2,15 @@
 QuPicT 평가 실행 파일: 정답 라벨, 질문 세트, 실험 A·B (기획안 7단계)
 
     python evaluate.py label   [--target 강남] [--limit 150]  최신 대표 기사 150건에 정답 라벨 (관련 / 무관 / 보류)
-    python evaluate.py make-qa [--target 강남] [--suggest]    실험 B용 질문 세트 만들기 (experiments/qa_set.csv에 추가)
-    python evaluate.py exp-a   [--target 강남]                실험 A: 필터링 방법 비교 (정답 JSON evalset/labeled_set_*.json 기준)
+    python evaluate.py make-qa [--target 강남] [--suggest]    실험 B용 질문 세트 만들기 (evaluation/retrieval/qa_set.csv에 추가)
+    python evaluate.py exp-a   [--target 강남]                실험 A: 필터링 방법 비교 (정답 JSON evaluation/filtering/labeled_set_*.json 기준)
     python evaluate.py exp-b   [--target 강남] [--faiss]      실험 B: 검색 방식 비교 (Recall@5, MRR)
-        실험 B · sim은 질문 세트 experiments/qa_set.csv를 읽는다. --qa 골든셋.csv로 다른 CSV를 줄 수 있다
+        실험 B · sim은 질문 세트 evaluation/retrieval/qa_set.csv를 읽는다. --qa 골든셋.csv로 다른 CSV를 줄 수 있다
     python evaluate.py sim     [--target 강남] ["질문"]       유사도 확인: 기준값 없이 청크 유사도 보기
                                                               (질문 없이 → 질문 세트로 기준값 0.40/0.45/0.50 비교)
 
-    결과는 experiments/results/에 저장된다. 실험 코드는 experiments/ 폴더에 있다.
+    결과는 실험 A는 evaluation/filtering/results/, 실험 B · sim은 evaluation/retrieval/results/에 저장된다.
+    실험 코드는 evaluation/ 폴더에 있다 (filtering/ = 실험 A, retrieval/ = 실험 B).
 
 ※ 지금은 평가도 서비스 DB를 읽는다 (라벨은 DB의 article_topics.label에 저장).
   팀에서 "평가는 정답 JSON만 쓴다"로 정해서, 라벨·실험이 JSON 평가셋을 쓰도록 바꿀 예정이다.
@@ -129,7 +130,7 @@ def cmd_label(query: str | None, limit: int | None = None) -> None:
 # ---------------------------------------------------------------------------
 
 def cmd_make_qa(query: str | None, suggest: bool) -> None:
-    from experiments.qa_set import QA_PATH, make_qa
+    from evaluation.retrieval.qa_set import QA_PATH, make_qa
     from qupict import db
     from qupict.pipeline import topic_status
 
@@ -146,8 +147,8 @@ def cmd_make_qa(query: str | None, suggest: bool) -> None:
 
 
 def cmd_sim(query: str | None, question: str | None, qa_path=None) -> None:
-    """유사도 확인. 질문이 있으면 그 질문 하나, 없으면 질문 세트 전체 (experiments/similarity.py)"""
-    from experiments import similarity
+    """유사도 확인. 질문이 있으면 그 질문 하나, 없으면 질문 세트 전체 (evaluation/retrieval/similarity.py)"""
+    from evaluation.retrieval import similarity
     from qupict.pipeline import stored_topics, topic_label
 
     if not question:
@@ -185,11 +186,11 @@ def _parser() -> argparse.ArgumentParser:
     eb = sub.add_parser("exp-b", help="실험 B: 검색 방식 비교")
     eb.add_argument("--target")
     eb.add_argument("--faiss", action="store_true", help="예전 FAISS 검색도 비교")
-    eb.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 experiments/qa_set.csv)")
+    eb.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 evaluation/retrieval/qa_set.csv)")
     sm = sub.add_parser("sim", help="유사도 확인 (기준값 없이)")
     sm.add_argument("question", nargs="?", help="볼 질문 (없으면 질문 세트 전체)")
     sm.add_argument("--target")
-    sm.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 experiments/qa_set.csv)")
+    sm.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 evaluation/retrieval/qa_set.csv)")
     return p
 
 
@@ -218,10 +219,10 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "make-qa":
         cmd_make_qa(args.target, args.suggest)
     elif args.command == "exp-a":
-        from evalset.exp_a_filtering import main as exp_a
+        from evaluation.filtering.exp_a_filtering import main as exp_a
         exp_a(args.target)
     elif args.command == "exp-b":
-        from experiments.exp_b_retrieval import main as exp_b
+        from evaluation.retrieval.exp_b_retrieval import main as exp_b
         exp_b(args.target, args.faiss, args.qa)
     elif args.command == "sim":
         cmd_sim(args.target, args.question, args.qa)

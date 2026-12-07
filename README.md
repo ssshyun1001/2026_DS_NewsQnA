@@ -105,7 +105,7 @@
 | **Hybrid (벡터 + BM25)** |                 **0.609** |               **0.621** |      **0.502** | **0.9초** |
 | HyDE + Hybrid |                     0.598 |                   0.621 |          0.489 | 2.4초 |
 
-\* Reranker는 정제된 질문으로만 측정 (`experiments/results/exp_b_retrieval_20261116_1624`)
+\* Reranker는 정제된 질문으로만 측정 (`evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_reranker`)
 
 → **Hybrid가 가장 정확하고 가장 빠릅니다.** HyDE · Reranker처럼 LLM을 더 쓰는 방식은 정확도 향상이 작고 질문당 1.5초가량 느려져, 서비스는 Hybrid 방식을 최종적으로 채택했습니다.
 
@@ -182,10 +182,12 @@ python web.py                                       # http://127.0.0.1:8000
 │   ├── retrieval.py · bm25.py · qa.py   ⑥ 하이브리드 검색 · 답변
 │   └── db.py · llm.py · config.py …
 ├── web/               웹 화면
-├── evalset/           정답 라벨 + 실험 A
-├── experiments/       골든셋 + 실험 B
+├── evaluation/        실험 · 평가
+│   ├── filtering/     실험 A: 필터링 (정답 라벨 · 중복 제거 확인)
+│   ├── retrieval/     실험 B: 검색 (골든셋 · 유사도 확인)
+│   └── common.py · benchmark.py   공통 지표 · 속도 측정
 ├── tests/             오프라인 테스트
-└── docs/              개발 로그(PROGRESS.md) · 구조 설명(STRUCTURE.md)
+└── docs/              개발 로그(PROGRESS.md) · 구조 설명(STRUCTURE.md) · 팀 상의 목록(DISCUSSION.md) · 코드 정리 목록(CLEANUP.md)
 ```
 
 <details>

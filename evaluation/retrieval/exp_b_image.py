@@ -2,7 +2,7 @@
 실험 B (이미지 질문만): 기본 벡터, HyDE, Hybrid, HyDE + Hybrid 비교
 
 골든셋에서 "사진·도표·포스터 속 글자(OCR)로만 답할 수 있는 질문"만 골라
-experiments/exp_b_hyde_hybrid.py와 같은 방법으로 검색 방식 4가지를 비교한다.
+evaluation/retrieval/exp_b_hyde_hybrid.py와 같은 방법으로 검색 방식 4가지를 비교한다.
 
   방식          검색
   ───────────  ─────────────────────────────────────────
@@ -18,10 +18,10 @@ experiments/exp_b_hyde_hybrid.py와 같은 방법으로 검색 방식 4가지를
 지표: Recall@5, MRR(10위까지), 질문당 평균 검색 시간: exp_b_hyde_hybrid.py와 같다.
 
 실행:
-  python experiments/exp_b_image.py                        # 기존 질문 + 다양한 표현 질문 둘 다
-  python experiments/exp_b_image.py --dataset original     # 기존 질문만
-  python experiments/exp_b_image.py --target 삼전 --limit 3
-결과: experiments/results_image/exp_b_image_날짜시각.json / .csv
+  python evaluation/retrieval/exp_b_image.py                        # 기존 질문 + 다양한 표현 질문 둘 다
+  python evaluation/retrieval/exp_b_image.py --dataset original     # 기존 질문만
+  python evaluation/retrieval/exp_b_image.py --target 삼전 --limit 3
+결과: evaluation/retrieval/results/exp_b_image_날짜시각.json / .csv
 """
 from __future__ import annotations
 
@@ -32,15 +32,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from experiments.common import print_table, save_results
-from experiments.exp_b_hyde_hybrid import CHUNKS_PER_SEARCH, RANK_DEPTH, RRF_K, run
-from experiments.qa_set import load_qa
+from evaluation.common import print_table, save_results
+from evaluation.retrieval.exp_b_hyde_hybrid import CHUNKS_PER_SEARCH, RANK_DEPTH, RRF_K, run
+from evaluation.retrieval.qa_set import load_qa
 
 HERE = Path(__file__).resolve().parent
-RESULTS_DIR = HERE / "results_image"
+RESULTS_DIR = HERE / "results"
 DATASETS = {"original": HERE / "qa_set.csv", "varied": HERE / "qa_set_hyde_hybrid_varied.csv"}
 
 IMAGE_EXTRA_IDS = {"APPLEFRUIT001"}          # id에 OCR이 없지만 사진 속 글자로 답하는 질문

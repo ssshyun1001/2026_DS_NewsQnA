@@ -6,8 +6,8 @@ build_labeled_set.py: 평가용 정답 라벨링 도구 (DB 없이 JSON 파일�
   검색어 입력 → 기간 입력 → 의미 고르기(0단계) → 수집(1단계) → 중복 제거(2단계, 대표 기사만)
   → 최신 대표 기사부터 1 관련 / 2 무관 라벨 → 다시 검색어 입력 ...
 
-  - 결과는 evalset/labeled_set_1.json, labeled_set_2.json, ... 에 검색어 단위로 나눠 저장한다
-    (파일 하나가 너무 커지지 않게. 나누는 규칙은 evalset/labeled_store.py).
+  - 결과는 evaluation/filtering/labeled_set_1.json, labeled_set_2.json, ... 에 검색어 단위로 나눠 저장한다
+    (파일 하나가 너무 커지지 않게. 나누는 규칙은 evaluation/filtering/labeled_store.py).
     라벨 하나 붙일 때마다 바로 저장하므로 중간에 꺼져도 그때까지 붙인 라벨은 남는다.
   - 다시 실행하면 이어서 쓴다. 이미 있는 검색어는 그 검색어가 든 파일에, 새 검색어는 마지막 파일
     (자리가 모자라면 다음 번호 파일)에 쓴다. 이미 라벨을 붙인 기사(검색어 × 의미 × 주소)는 다시 묻지 않는다.
@@ -17,13 +17,13 @@ build_labeled_set.py: 평가용 정답 라벨링 도구 (DB 없이 JSON 파일�
     같은 검색어는 처음 만든 후보를 DB(query_senses)에 저장해 두고 다시 쓴다 (재현성).
   - 라벨은 공용 DB에 쓰지 않는다.
 
-저장 형식 (항목 하나 = 기사 하나, evalset/exp_a_filtering.py가 읽는다):
+저장 형식 (항목 하나 = 기사 하나, evaluation/filtering/exp_a_filtering.py가 읽는다):
   {"title", "url", "description", "content", "query",
    "sense": {"name", "definition", "aliases", "related_terms", "excluded_terms", "other_senses": [...]},
    "label": true(관련) / false(무관)}
 
 사용법 (프로젝트 맨 위 폴더에서):
-    python evalset/build_labeled_set.py
+    python evaluation/filtering/build_labeled_set.py
 """
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ import asyncio
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:            # evalset/ 안의 파일을 바로 실행해도 qupict를 찾을 수 있게
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:            # evaluation/filtering/ 안의 파일을 바로 실행해도 qupict를 찾을 수 있게
     sys.path.insert(0, str(ROOT))
 
 from qupict.cli import read_line, setup_console                                  # noqa: E402
@@ -41,7 +41,7 @@ from qupict.filtering import embed_for_dedup, find_duplicates                   
 from qupict.pipeline import COLLECT_MAX_PER_TARGET, LABEL_PER_TARGET             # noqa: E402
 from qupict.schemas import Article, SelectedSense                                # noqa: E402
 from qupict.sense import choose_sense_interactively, load_sense_candidates      # noqa: E402
-from evalset.labeled_store import LabeledStore                                   # noqa: E402
+from evaluation.filtering.labeled_store import LabeledStore                                   # noqa: E402
 
 _OUTPUT_DIR = Path(__file__).resolve().parent      # labeled_set_N.json 이 쌓이는 폴더
 DEFAULT_PERIOD_DAYS = 30

@@ -10,10 +10,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import experiments.common as C
-import evalset.exp_a_filtering as A
-import experiments.exp_b_retrieval as B
-import experiments.qa_set as Q
+import evaluation.common as C
+import evaluation.filtering.exp_a_filtering as A
+import evaluation.retrieval.exp_b_retrieval as B
+import evaluation.retrieval.qa_set as Q
 from qupict import db
 from qupict.schemas import Article, SelectedSense, Sense
 
@@ -32,7 +32,7 @@ _, csv_path = C.save_results("t", [{"a": 1}, {"a": 2, "b": 3}])    # 행마다 �
 assert list(csv.DictReader(open(csv_path, encoding="utf-8-sig")))[1] == {"a": "2", "b": "3"}
 print("1 ok: 지표·결과 저장")
 
-# 2) 실험 A (evalset, 정답 JSON 기준): 방법별 예측
+# 2) 실험 A (evaluation/filtering, 정답 JSON 기준): 방법별 예측
 import json
 sel = SelectedSense(query="강남", sense=Sense(name="방송인 강남", definition="d", related_terms=["이상화", "예능"]),
                     excluded_terms=["재건축", "강남역"])
@@ -92,7 +92,7 @@ A.RESULTS_DIR = tmp / "results"
 import contextlib, io
 with contextlib.redirect_stdout(io.StringIO()):
     A.main(path=labeled)
-assert list((tmp / "results").glob("exp_a_filtering_*.csv"))           # 결과는 evalset/results (여기선 임시 폴더)
+assert list((tmp / "results").glob("exp_a_filtering_*.csv"))           # 결과는 evaluation/filtering/results (여기선 임시 폴더)
 print("3 ok: 실험 A 흐름 (정답 JSON, 저장된 기준, LLM 캐시)")
 
 # 4) 실험 B: 순위 점수, DB 청크 → 기사 순위
@@ -178,7 +178,7 @@ Q.save_qa(items_i, tmp / "saved.csv")
 assert Q.load_qa(tmp / "saved.csv", resolve=False) == items_i
 assert "A; DUP; A2" in (tmp / "saved.csv").read_text(encoding="utf-8-sig")
 assert all(r["query"] and r["question"]                                                   # 실제 질문 세트도 읽힌다
-           for r in Q.read_csv_rows(Path(__file__).resolve().parents[2] / "experiments" / "qa_set.csv"))
+           for r in Q.read_csv_rows(Path(__file__).resolve().parents[2] / "evaluation" / "retrieval" / "qa_set.csv"))
 print("7 ok: 질문 세트 CSV 읽기 · 저장")
 
 # 8) 정답 · 근거가 비어 있는 질문: 실험 B는 근거 없는 질문을 건너뜀

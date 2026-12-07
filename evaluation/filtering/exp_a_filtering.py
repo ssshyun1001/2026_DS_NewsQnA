@@ -1,7 +1,7 @@
 """
 실험 A: 관련성 필터링 성능 비교 (기획안 7단계), 정답 JSON 기준
 
-evalset/labeled_set_*.json(python evalset/build_labeled_set.py로 만든 정답, 검색어 단위로 나뉜 파일 전부)을 읽어, 방법별로
+evaluation/filtering/labeled_set_*.json(python evaluation/filtering/build_labeled_set.py로 만든 정답, 검색어 단위로 나뉜 파일 전부)을 읽어, 방법별로
 "관련 기사를 얼마나 정확히 골라내는지" 비교한다. DB는 쓰지 않는다.
 기준(고른 의미·별칭·연관어·배제어·다른 의미)은 라벨링할 때 JSON에 함께 저장한 값을 그대로 쓴다.
 
@@ -18,16 +18,16 @@ evalset/labeled_set_*.json(python evalset/build_labeled_set.py로 만든 정답,
 
 - 정답은 label true(관련) / false(무관). 라벨링 때 건너뛴 기사는 파일에 없다.
 - LLM 판정 '보류'는 '관련'으로 센다. 실제 서비스가 보류 기사도 답변에 쓰기 때문이다.
-- LLM 판정은 기사마다 한 번만 하고 evalset/results/llm_cache.json에 저장한다 (다시 돌려도 비용 0).
+- LLM 판정은 기사마다 한 번만 하고 evaluation/filtering/results/llm_cache.json에 저장한다 (다시 돌려도 비용 0).
   2b는 그 판정을 그대로, 제안 방식은 규칙을 통과한 기사에만 그 판정을 쓴다.
   LLM 호출 수는 "실제로 그 방법만 돌렸다면" 기준으로 센다 (2b = 전체 기사, 제안 = 규칙 통과 기사, 8건당 1번).
   LLM이 답하지 못한 기사는 캐시에 넣지 않고, 그 방법에서는 건너뛴다 (skipped). 다시 돌리면 그 기사만 다시 판정.
 - 1c는 기준값별 결과도 함께 낸다 (규칙 기준값을 정할 때 참고).
 
 실행 (프로젝트 맨 위 폴더에서):
-    python evalset/exp_a_filtering.py [--target 강남] [--file evalset/labeled_set_2.json]   (--file 없으면 전부)
+    python evaluation/filtering/exp_a_filtering.py [--target 강남] [--file evaluation/filtering/labeled_set_2.json]   (--file 없으면 전부)
     python evaluate.py exp-a [--target 강남]          (같은 실험)
-결과: evalset/results/exp_a_filtering_날짜시각.json / .csv
+결과: evaluation/filtering/results/exp_a_filtering_날짜시각.json / .csv
 """
 from __future__ import annotations
 
@@ -39,14 +39,14 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:            # evalset/ 안의 파일을 바로 실행해도 qupict를 찾을 수 있게
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:            # evaluation/filtering/ 안의 파일을 바로 실행해도 qupict를 찾을 수 있게
     sys.path.insert(0, str(ROOT))
 
-from experiments.common import BinaryScores, print_table, save_results           # noqa: E402
+from evaluation.common import BinaryScores, print_table, save_results           # noqa: E402
 from qupict.filtering import LLM_BATCH_SIZE, llm_verify, rule_check, rule_verdict  # noqa: E402
 from qupict.schemas import Article, SelectedSense, Sense                          # noqa: E402
-from evalset.labeled_store import LABELED_DIR, load_entries                      # noqa: E402
+from evaluation.filtering.labeled_store import LABELED_DIR, load_entries                      # noqa: E402
 
 EVALSET_DIR = Path(__file__).resolve().parent
 LABELED_SET_PATH = LABELED_DIR             # 폴더면 labeled_set_*.json 전부, 파일이면 그 파일만
@@ -245,7 +245,7 @@ def main(query: str | None = None, path: Path = LABELED_SET_PATH) -> None:
     rows = asyncio.run(run(query, path))
     overall = [r for r in rows if r.get("target") == "전체(micro)"]
     if not overall or overall[0]["n"] == 0:
-        print(f"정답 라벨이 없습니다 ({path}). 먼저 python evalset/build_labeled_set.py 로 라벨을 붙이세요.")
+        print(f"정답 라벨이 없습니다 ({path}). 먼저 python evaluation/filtering/build_labeled_set.py 로 라벨을 붙이세요.")
         return
     per_target = [r for r in rows if r.get("method") == "proposed" and r.get("target") != "전체(micro)"]
     print("\n[대상별 · 제안 방식]")
@@ -262,9 +262,9 @@ def main(query: str | None = None, path: Path = LABELED_SET_PATH) -> None:
 if __name__ == "__main__":
     from qupict.cli import setup_console
     setup_console()          # asyncio.run 전에 (Windows 루프 설정)
-    parser = argparse.ArgumentParser(prog="python evalset/exp_a_filtering.py",
+    parser = argparse.ArgumentParser(prog="python evaluation/filtering/exp_a_filtering.py",
                                      description="실험 A: 정답 JSON으로 필터링 방법 비교")
     parser.add_argument("--target", help="이 검색어만 (예: 강남)")
-    parser.add_argument("--file", type=Path, default=LABELED_SET_PATH, help="정답 JSON 파일 하나만 쓸 때 (기본: evalset/labeled_set_*.json 전부)")
+    parser.add_argument("--file", type=Path, default=LABELED_SET_PATH, help="정답 JSON 파일 하나만 쓸 때 (기본: evaluation/filtering/labeled_set_*.json 전부)")
     args = parser.parse_args()
     main(args.target, args.file)

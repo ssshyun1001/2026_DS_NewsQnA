@@ -1,7 +1,7 @@
 """
 실험 B: RAG 검색 성능 비교 (기획안 7단계)
 
-질문 세트(experiments/qa_set.csv, --qa로 다른 CSV)의 질문마다, 검색 방식별로 "정답 근거 기사를 위쪽에 찾아오는지" 잰다.
+질문 세트(evaluation/retrieval/qa_set.csv, --qa로 다른 CSV)의 질문마다, 검색 방식별로 "정답 근거 기사를 위쪽에 찾아오는지" 잰다.
 
   방식        검색 문장
   ─────────  ──────────────────────────────────────
@@ -10,7 +10,7 @@
   multi       질문 + Multi-Query 변형 질문 2개
   both        HyDE + Multi-Query
   hybrid      질문 그대로 벡터 검색 + BM25 키워드 검색, RRF로 합침  (실제 서비스 설정, qupict/bm25.py)
-              위 4가지는 벡터 검색만 (use_hybrid=False). HyDE + hybrid 비교는 experiments/exp_b_hyde_hybrid.py
+              위 4가지는 벡터 검색만 (use_hybrid=False). HyDE + hybrid 비교는 evaluation/retrieval/exp_b_hyde_hybrid.py
 
   검색 엔진: db (Firestore 벡터 검색: topic · 관련/보류 · 기간 조건 안에서 청크 검색, 실제 서비스.
              2026-11-16 이전 결과 파일에는 예전 이름 pgvector로 적혀 있다)
@@ -29,12 +29,12 @@ from __future__ import annotations
 
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))   # 이 파일을 바로 실행할 때도 프로젝트 폴더를 찾게
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))   # 이 파일을 바로 실행할 때도 프로젝트 폴더를 찾게
 
 import time
 
-from experiments.common import print_table, save_results
-from experiments.qa_set import QAItem, load_qa
+from evaluation.common import print_table, save_results
+from evaluation.retrieval.qa_set import QAItem, load_qa
 from qupict import db
 
 # 방식 이름 → (HyDE, Multi-Query, 하이브리드)
@@ -46,7 +46,7 @@ CHUNKS_PER_SEARCH = 20     # DB 벡터 검색에서 가져올 청크 수 (기사
 
 def article_ranking_db(topic_id: int, item: QAItem, selected, hyde: bool, multi: bool,
                        hybrid: bool = False) -> list[str]:
-    """hybrid=False(기본)면 벡터 검색만. experiments/exp_b_hyde_hybrid.py도 벡터 쪽 순위를 이걸로 만든다."""
+    """hybrid=False(기본)면 벡터 검색만. evaluation/retrieval/exp_b_hyde_hybrid.py도 벡터 쪽 순위를 이걸로 만든다."""
     from qupict.retrieval import search_topic
     hits = search_topic(topic_id, item.question, selected, k=CHUNKS_PER_SEARCH,
                         use_hyde=hyde, use_multi_query=multi, use_hybrid=hybrid)
@@ -136,7 +136,7 @@ def run(query: str | None = None, with_faiss: bool = False, qa_path=None,
 def main(query: str | None = None, with_faiss: bool = False, qa_path=None) -> None:
     items = load_qa(qa_path, query=query)
     if not items:
-        print("질문 세트가 없습니다. experiments/qa_set.csv에 질문을 넣거나 python evaluate.py make-qa 로 만드세요.")
+        print("질문 세트가 없습니다. evaluation/retrieval/qa_set.csv에 질문을 넣거나 python evaluate.py make-qa 로 만드세요.")
         return
     summary, per_question = run(query, with_faiss, qa_path, items=items)
     print()

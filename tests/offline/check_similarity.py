@@ -10,9 +10,9 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import experiments.common as C
-import experiments.qa_set as Q
-import experiments.similarity as S
+import evaluation.common as C
+import evaluation.retrieval.qa_set as Q
+import evaluation.retrieval.similarity as S
 from qupict import db, retrieval as R
 from qupict.schemas import Article, SelectedSense, Sense
 

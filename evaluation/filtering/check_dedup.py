@@ -7,11 +7,11 @@
   4) 결과: 중복으로 걸린 기사(대표 기사별로 묶음) / 중복 안 걸린 기사
 
 DB에는 아무것도 저장하지 않는다. LLM 판정도 하지 않는다 (의미 후보만 DB 캐시 또는 LLM에서 가져옴).
-결과는 터미널에 출력하고, 링크·본문 앞부분을 붙여 experiments/results/check_dedup_검색어_의미_날짜시각.md로도 저장한다.
+결과는 터미널에 출력하고, 링크·본문 앞부분을 붙여 evaluation/filtering/results/check_dedup_검색어_의미_날짜시각.md로도 저장한다.
 
 실행 (프로젝트 맨 위 폴더에서, 인자 없이 실행하면 입력을 물어본다):
-    python experiments/check_dedup.py
-    python experiments/check_dedup.py --target 강남 --sense "방송인 강남" --days 30 --max 100
+    python evaluation/filtering/check_dedup.py
+    python evaluation/filtering/check_dedup.py --target 강남 --sense "방송인 강남" --days 30 --max 100
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

@@ -1,7 +1,7 @@
 """
 labeled_store.py: 정답 라벨 JSON을 여러 파일로 나눠 저장·읽기
 
-파일 하나가 너무 커지지 않게 evalset/labeled_set_1.json, labeled_set_2.json, ... 로 나눈다.
+파일 하나가 너무 커지지 않게 evaluation/filtering/labeled_set_1.json, labeled_set_2.json, ... 로 나눈다.
 
   - 나누는 단위는 검색어다. 한 검색어(의미가 여러 개여도)의 라벨은 모두 같은 파일에 들어간다.
   - 이미 있는 검색어는 그 검색어가 들어 있는 파일에 이어 쓴다.

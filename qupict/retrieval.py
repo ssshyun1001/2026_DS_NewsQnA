@@ -290,7 +290,7 @@ def search_vectors(topic_id: int, vectors: list[list[float]], per_vector: int,
     """검색 문장 임베딩 여러 개로 각각 찾고 합친다 (기준값 없이, 유사도 높은 순).
 
     같은 청크가 여러 문장에서 나오면 가장 높은 유사도를 쓴다 (max-pooling).
-    search_topic과 유사도 확인 도구(experiments/similarity.py)가 같이 쓴다.
+    search_topic과 유사도 확인 도구(evaluation/retrieval/similarity.py)가 같이 쓴다.
 
     문장마다 DB 검색(find_nearest 1번)을 동시에 보낸다. 합치는 순서는 예전과 같아서
     (문장 순서대로) 결과도 같다.
