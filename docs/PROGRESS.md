@@ -1,30 +1,29 @@
 # QuPicT 개발 로그
 
 날짜별로 무엇을 바꿨고, 왜 바꿨고, 무엇을 확인했는지 쌓아 두는 기록입니다. **새 항목은 맨 위에 추가합니다.**
-설치 · 실행 방법과 프로젝트 소개는 [README](../README.md), 폴더 설계 · DB 저장 형태는 [STRUCTURE.md](STRUCTURE.md)에 있습니다.
+설치 · 실행 방법과 프로젝트 소개는 [README](../README.md), 폴더 설계 · DB 저장 형태는 [STRUCTURE.md](STRUCTURE.md), 팀이 정해야 할 것은 [DISCUSSION.md](DISCUSSION.md)에 있습니다.
 
 ---
 
-## 지금 상태 (2026-11-27)
+## 지금 상태 (2026-12-07)
 
 | 영역 | 상태                                                                                         |
 | --- |--------------------------------------------------------------------------------------------|
 | 파이프라인 | ① 의미 구분 → ② 수집 → ③ 중복 제거 · 규칙/LLM 판정 → ④ 청크 · OCR · 임베딩 → ⑤ 이슈 Top 5 → ⑥ Hybrid 검색 + 근거 답변 |
 | LLM | 학교 팩트챗 Gateway, 채팅 `gemini-3.5-flash-lite`, 임베딩 `text-embedding-3-small`(1536차원)           |
 | DB | Google Cloud Firestore (GCP `qupict`, 서울 리전 `asia-northeast3`) + 벡터 검색                     |
-| 검색 | Hybrid (벡터 + BM25, RRF) 사용. HyDE · Multi-Query · Reranker는 실험 비교용                          |
+| 검색 | Hybrid (벡터 + BM25, RRF) 사용. HyDE · Multi-Query · Reranker는 실험 비교용. DB가 없으면 메모리 버전(벡터만) |
 | 웹 | `python web.py`, Cloud Run 배포 (main merge 시 자동), 최소 0 · 최대 1 인스턴스                          |
-| 평가 | 실험 A(필터링, 라벨 988건), 실험 B(검색, 골든셋 87문항)                                                     |
+| 코드 구조 | `qupict/core` · `prepare` · `answer` · `utils` (역할별), 실험은 `evaluation/`                                 |
+| 평가 | 실험 A(필터링, 라벨 988건) `evaluation/filtering/`, 실험 B(검색, 골든셋 87문항) `evaluation/retrieval/`    |
 | 테스트 | `python tests/run_offline.py` 18묶음                                                         |
 
 ### 남은 일
 
-- [ ] **화면 상태 줄의 기사 수**: `web/app.js:234`에 아직 `DB에 저장된 기사 N건으로 먼저 답합니다.`가 나옴 (답변 위 시점 줄 · 로그에서는 11-19에 뺌)
+- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, CLEANUP · STRUCTURE 문서 정리, 버그 담당)
 - [ ] **불필요한 코드 정리**
-  - 지울 후보: `requirements.txt`의 `pyyaml`(쓰는 곳 없음). `old/` · `check_old.py` · `tools/migrate_supabase_to_firestore.py`는 11-27에 지움
-  - 코드 안: `web.py:542` 안 쓰는 `when` 변수, `db.close_pool()` · `ocr.uses_gpu()`(호출 없음), `db.save_image_description` · `db.save_chunks`(테스트만 사용), `concurrency.py` 주석이 Supabase 기준
-  - 맞출 것: 메모리 모드(`run.py --memory`, `retrieve_relevant_articles`)의 기본값이 아직 HyDE + Multi-Query 켜짐
-  - 결과 파일: `experiments/results*/`, `evalset/results/`(특히 `llm_cache.json`) 중 남길 것 정하기
+  - 지운 것: `old/` · `check_old.py` · `tools/migrate_supabase_to_firestore.py`(11-27), `requirements.txt`의 `pyyaml` · `web.py` 안 쓰는 `when` 변수 · `db.close_pool()` · `ocr.uses_gpu()` · `db.save_image_description` · `db.save_chunks`(12-06), `concurrency.py` 주석 Firestore 기준으로 수정(12-06)
+  - 결과 파일: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제. 나머지는 유지 (`docs/CLEANUP.md` 2번 → 12-07부터 `docs/DISCUSSION.md` B-3에서 상의)
 - [ ] **GCP 설정**: Artifact Registry 정리 규칙(최근 2개만), $1 예산 알림, Cloud Run에 남은 `DATABASE_URL` · `POSTGRES_PASSWORD` 지우기
 - [ ] **골든셋에서 검색으로 못 맞추는 30문항**: 그대로 둘지 / 빼고 평가할지 / 그 의미 topic을 다시 수집할지. isplus 근거 줄은 CSV 의미 수정
 - [ ] **`서울여자대학교` 수집**: 골든셋 31문항이 이 검색어
@@ -34,19 +33,122 @@
 
 ---
 
-## 2026-11-27 — README 전면 수정, 채팅 모델 표기 통일
+## 2026-12-07: 코드 검토, qupict · 실험 폴더 · 결과 파일 정리, 팀 상의 목록
+
+- **코드 전체 검토** → 팀이 정할 것과 버그를 [DISCUSSION.md](DISCUSSION.md)에 정리
+  - 가장 중요한 것: 배포 사이트는 `IMAGE_TEXT=off`라서 **새 기사의 사진은 OCR하지 않음** (DB에 이미 있는 OCR · VLM 결과만 씀). README 소개와 다름
+  - OCR 측정 (로컬 PC, CPU만): Kiwi + EasyOCR 최고 메모리 약 1.75GB, 이미지 1장 CPU 스레드 1개 26~28초 · 12개 7~9초.
+    대부분 글자 위치 찾기(detect) 단계. 배포 사양(2GiB · CPU 1개)에서는 켜기 어려움 → 방식 결정은 DISCUSSION A-1
+  - 버그(DISCUSSION C): LLM 판정 무한 재시도(`filtering.llm_verify`), 괄호 없는 "기사 N"도 인용으로 셈(`qa._CITE_RE`), 서버 메모리 캐시가 계속 늘어남
+- **CLEANUP.md 확인**: 상의 항목(`20261112_expA_llm_verdict_reasons.csv`)을 빼면 할 일 모두 끝남. 마지막 체크리스트(README · PROGRESS 테스트 수 · 폴더 구조)도 실제로는 끝나 있어서 체크함
+- **실험 폴더 재구성**: `evalset/` · `experiments/` → `evaluation/` 하나로
+  - 예전 구분은 대체로 필터링 / 검색이었지만 `check_dedup.py`(중복 제거 = 필터링 단계)가 `experiments/`에 있었고,
+    `common.py`는 두 실험이 같이 쓰고, `benchmark.py`는 전체 단계 속도를 잼
+  - `evaluation/filtering/` = 실험 A (정답 라벨 · `exp_a_filtering.py` · `check_dedup.py`)
+  - `evaluation/retrieval/` = 실험 B (질문 세트 · `exp_b_*.py` · `similarity.py`)
+  - `evaluation/common.py` · `evaluation/benchmark.py` = 공용
+  - 결과 폴더 `results` · `results_hyde_hybrid` · `results_image` 세 개 → `evaluation/retrieval/results/` 하나. 중복 확인 md는 `evaluation/filtering/results/`
+  - import(`evaluation.filtering…` · `evaluation.retrieval…` · `evaluation.common`), 프로젝트 폴더 찾기(`parents[2]`), 결과 저장 위치, `.dockerignore`, 스크립트 실행 예시 수정.
+    `exp_b_hyde_hybrid.py`는 import · 경로 줄만 바꾸고 실험 내용은 그대로
+- **`qupict/` 역할별 폴더**: 파일 17개를 용도에 따라 나눔. 파일 이름과 내용은 그대로, import 경로만 바뀜 (`from qupict.db` → `from qupict.core.db` 등)
+
+| 폴더 | 파일 | 역할 |
+| --- | --- | --- |
+| `qupict/core/` | `config` · `schemas` · `llm` · `db` | 설정 · 데이터 형태 · LLM · DB 연결 |
+| `qupict/prepare/` | `sense` · `collect` · `filtering` · `indexing` · `ocr` · `hot` | 뉴스 준비 ①~⑤ |
+| `qupict/answer/` | `retrieval` · `bm25` · `qa` | 질문 답변 ⑥ |
+| `qupict/utils/` | `concurrency` · `timing` · `cli` | 도우미 |
+| `qupict/` | `pipeline` | admin 일괄 처리 |
+
+  - **팀원 주의**: 예전 경로로 import하는 브랜치는 이 변경을 받은 뒤 import를 고쳐야 함. 고치는 중인 `qupict/` 파일이 있으면 merge 때 충돌 가능
+  - 실행 확인: 모듈 17개 import, `run.py` · `admin.py` · `evaluate.py` · 실험 스크립트 `--help`, `web.py`를 켜서 화면 · `/api/info` · 정적 파일 응답 확인
+- **결과 파일 이름**: `날짜_실험_무엇을_기법` 형식으로 (내용을 열어 확인한 뒤 정함, 영문만)
+
+| 예전 | 지금 |
+| --- | --- |
+| `exp_a_filtering_20261113_0456` | `20261113_expA_filtering_6methods` |
+| `verdict_reasons_20261112.csv` | `20261112_expA_llm_verdict_reasons.csv` |
+| `check_dedup_삼전_기업_삼성전자_20261115_0002.md` | `20261115_dedup_check_samsung.md` |
+| `check_dedup_서울여대_서울여자대학교_20261115_0000.md` | `20261115_dedup_check_seoul_womens_univ.md` |
+| `exp_b_retrieval_20261116_0026` | `20261116_expB_retrieval_base_hyde_multiquery` |
+| `exp_b_retrieval_20261116_1624` | `20261116_expB_retrieval_base_hyde_reranker` (안의 `multi` · `both` 열이 실제로는 Reranker) |
+| `exp_b_hyde_hybrid_1794813749204542500_20261116_1622` | `20261116_expB_retrieval_base_hyde_bm25hybrid_2qsets` |
+| `exp_b_image_20261129_1452` | `20261129_expB_image_questions_base_hyde_bm25hybrid` |
+| `exp_b_image_20261129_1447` | `20261129_expB_image_questions_base_hyde_bm25hybrid_repro` (재현성 확인용) |
+| `exp_b_image_결과.md` | `20261129_expB_image_questions_report.md` |
+
+  - `llm_cache.json`은 코드가 이 이름으로 읽어서 그대로. json 안의 `"experiment"` 값과 예전 경로는 실험 기록이라 그대로
+  - 앞으로 새로 돌리는 실험은 아직 예전 방식 이름(`exp_b_image_날짜시각` 등)으로 저장됨
+- **문서**: 이 로그의 예전 항목도 파일 경로는 새 위치로 바꿈(링크가 깨지지 않게). STRUCTURE.md는 폴더 구조 부분만 `evaluation/` 기준으로 고침 (나머지 정리는 DISCUSSION B-2)
+- 확인: `python tests/run_offline.py` 18묶음 통과, 실험 스크립트 7개 · `evaluate.py`를 `--help`로 직접 실행, 기본 경로(질문 세트 · 정답 라벨 · LLM 캐시 · 결과 폴더)가 모두 있는 파일을 가리킴
+
+### 코드 주석 정리: 개발 기록은 이 로그로
+
+코드 주석에는 **지금 동작과 그 이유**만 남기고, 측정값 · 날짜 · "예전에는…" 같은 경과는 아래로 옮김. 동작은 바뀌지 않음 (주석 · docstring만 수정, 14개 파일 약 120줄 → 100줄).
+
+- **지운 종류**
+  - 측정 경과 ("측정 2026-11-1X: …")와 바꾸기 전 값 ("4 → 8", "예전 0.2", "예전: 제한 없음 = 10분")
+  - 리팩터링 때 남긴 "결과는 예전과 같다" · "예전과 같은 묶음" 류의 보증 문구 (`indexing` · `filtering` · `llm` · `retrieval` · `collect`)
+  - `db.py`의 PostgreSQL 대조 ("예전 COALESCE", "예전 ON CONFLICT DO NOTHING", "예전 ORDER BY … NULLS LAST", "예전 UPDATE", 맨 위 "예전 PostgreSQL 테이블 → Firestore")
+  - "(예전 방식)" 꼬리표 (`web.py` `/api/ask`, `run.py` 메모리 버전, `collect.py` 해석 프로세스)
+- **남긴 것**: 옛 환경변수 호환(`DEDUP_SIMILARITY_THRESHOLD`, `DESCRIBE_IMAGES=1`), SSL 검사를 끄는 이유, `resp.content.read(n)`가 이미지를 자르는 문제, Windows `__main__` 주의, 정규식 예시 문장, `bm25.py`의 실험 결과 표(서비스가 Hybrid를 쓰는 근거)
+- **아직 그대로**: 사람 · 결정 경위(`web.py` "교수님 피드백", `run.py` "팀 결정(2026-11-13)"), `retrieval.py`의 HyDE · Multi-Query 설명, `filtering.llm_verify`의 항상 빈 두 번째 반환값. 따로 정리할 항목
+
+주석에서 옮긴 기록 (측정 날짜순):
+
+| 날짜 | 위치 | 기록 |
+| --- | --- | --- |
+| 11-09 | `collect` 검색어 단독 | 검색어 단독도 섞던 때 강남 → 방송인 강남 300건 중 100건이 "강남" 단독 검색 결과 |
+| 11-10 | `config.image_text` | "삼성" 기사 100건: LLM 이미지 설명(vlm) 39장에 60초 = 준비 시간 89초 중 67% |
+| 11-10 | `indexing.IMAGE_CONCURRENCY` | 이미지 설명 8장 22초. 기다림이 대부분이라 동시 요청 4 → 8 |
+| 11-10 | `collect` HTML 해석 | 기사 91건: BeautifulSoup 해석 한 건 평균 77ms, 합 7.0초 (다운로드는 동시라 2~3초). 스레드로 옮기면 7.0 → 12.1초로 느려져서 프로세스로 나눔 |
+| 11-10 | `collect.CRAWL_CONCURRENCY` | 처음 받는 기사 100건 중 10% 정도가 3초 넘게 걸림 (처음 접속하는 사이트, 두 번째는 0.3초 안쪽). 동시 8개면 느린 다운로드가 자리를 막아서 24개로 |
+| 11-10 | `indexing.build_article_chunks` | 기사마다 임베딩 요청을 차례로 → 동시에. 모든 청크를 한 요청에 몰면 값이 최대 0.004 달라져서 기사 단위 묶음 유지 |
+| 11-10 | `filtering` | LLM 동시 요청 4 → 8. 판정 3조회를 동시에 (DB 연결 1.6초씩 3번 → 한 번 정도). LLM 판정에서 보류는 한 번도 나오지 않아 없앰 |
+| 11-11 | `collect.CRAWL_CONCURRENCY` | 24개일 때 자리 기다림(중앙 0.45초)이 다운로드(중앙 0.28초)보다 김. 257건: 24개 3.3~3.8초 → 64개 2.7~3.5초 (100건은 오차 범위) |
+| 11-11 | `collect.CRAWL_PAGE_TIMEOUT_SECONDS` | 기사 257건: 본문을 가져온 요청 중 가장 느린 것 1.93초. 가끔 한 건이 멈춰 전체가 1.3 → 10.9초가 되어 페이지 제한 시간 5초 |
+| 11-11 | `collect._lenient_ssl_context` | 257건 중 실패 13건, 그중 7건이 SSL (인증서 검증 5건, 연결 협상 2건). 느슨한 설정으로 7건 모두 본문을 가져옴 |
+| 11-11 | `collect` 본문 선택자 | 프라임경제는 본문 영역을 못 찾아 61자만, bnt뉴스는 0자였음 → 선택자 추가 |
+| 11-11 | `collect.download_images` | `resp.content.read(n)`으로 1200×995 JPEG가 16KB로 잘려 OCR · 이미지 해석 실패 → 끝까지 나눠 읽도록 |
+| 11-11 | `config.llm_timeout_seconds` | 제한이 없을 때(10분 × 3번) 동시 8개 임베딩 40건 중 1~2건이 답 없어 준비가 수십 분 멈춤. 정상 응답: 임베딩 0.7~4.6초(100건 한 요청이 가장 김), LLM 판정(8건) 2~3초, 짧은 질문 1초 안팎 → 15초 (최장 정상 응답의 약 3배, 3번 실패 시 약 46초) |
+| 11-13 | `config.relevance_similarity_threshold` | 0.2 → 0.5 (팀 결정). 방송인 강남 질문에서 관련 청크 유사도 0.48~0.70 |
+| 11-14 | `collect.SEARCH_TIMEOUT_SECONDS` | 정상이면 검색 요청 18개 합 약 0.8초. 10초면 멈춘 요청 하나가 최대 약 33초만 붙잡음 (멈춤 경위는 11-14 "1단계 멈춤 수정") |
+| 11-14 | `retrieval.with_subject` | 방송인 강남, HyDE 없이: "최근 근황은?" 0.24 → "강남 최근 근황은?" 0.52, "와이프가 누군데?" 0.26 → 0.37 |
+| 11-14 | `retrieval.search_topic` | 이전 대화가 있을 때 검색어를 붙이면 HyDE · 변형 질문이 "강남의 직업"으로 바꿔 써서 빗나감 |
+| 11-14 | `pipeline.count_pending` | 할 일 0건이어도 `filter_topic` · `index_topic`이 topic 전체를 불러와 각각 1.5초 안팎 (방송인 강남 55건) |
+| 11-14 | `hot.MAX_SENTENCE_CHARS` | 애플 · 강남 · 당근 · 서울여대 Top 5 후보: 첫 문장 대부분 120자, 긴 것 160자. 150자로 두었더니 "조승래 … 세미나를 연다."가 빠져서 180 |
+| 11-14 | `hot.LENGTH_PENALTY` | 당근 1위 묶음: 0.5(√)면 "거래완료 건수는 약 2.7배 증가했다."(주어 없음), 0.3이면 "모델 Y의 문의자 수는 … 2.9배 늘었다." |
+| 11-14 | `hot._CAPTION_RE` | "©" 문장을 통째로 빼던 때, 당근 1위 묶음에서 리드(점수 5.60, 가장 높음)가 빠지고 세 번째 문장이 뽑힘 |
+| 11-14 | `hot._SENTENCE_END_SPLIT_RE` | 서울여대 3위 묶음: 리드가 꺾쇠 제목과 묶여 "~다."로 끝나지 않아 빠지고 "조 의원이 주최하고 …"가 뽑힘 |
+| 11-15 | `collect` 직접 입력 의미 | 연관어 조합을 다 넣으면 서울여대 검색 결과가 절반 가까이를 채움 → 한 번만 섞음 |
+| 11-15 | `sense.CUSTOM_NAME_MAX_CHARS` | LLM이 줄인 이름 "서울여자대학교"가 LLM 후보와 같아져 topic 9의 수집 · 판정과 기준을 덮어씀 → 사용자가 쓴 설명을 이름으로 |
+| 11-16 | `web.py` 같은 topic 준비 대기 | 3명이 동시에 같은 대상을 준비할 때 각자 다시 수집하면 25 · 38 · 40초 → 먼저 시작한 준비를 기다림 |
+| 11-16 | `web.py` Top 5 | 3명 동시 Top 5 요약 약 12초 → 별도 스레드로 |
+
+## 2026-12-06: 코드 정리 (`docs/CLEANUP.md` 2~4번)
+
+- **지운 코드**: `web.py`의 안 쓰는 `when` 변수, `db.close_pool()`, `ocr.uses_gpu()`, 테스트만 쓰던 `db.save_image_description` · `db.save_chunks`(테스트는 `save_image_descriptions` · `save_chunks_many`로 바꿈), `requirements.txt`의 `pyyaml`
+- **화면 상태 줄**: DB 기사로 먼저 답할 때 `DB에 저장된 기사 N건으로 먼저 답합니다.` → `11월 16일까지 수집한 기사로 먼저 답합니다.` (`/api/jobs` 응답에 `db_collected` 추가)
+- **메모리 모드**: DB 설정(`FIRESTORE_PROJECT`)이 없을 때만 씀. `run.py --memory`와 웹 `memory` 요청 삭제. 검색에 LLM을 쓰지 않게 `retrieve_relevant_articles`의 HyDE · Multi-Query 기본값을 끔 (서비스 DB 모드는 그대로 Hybrid)
+- **`evaluation/benchmark.py`**: Firestore 기준으로 설명 · DB 왕복 단계 수정, 질문은 `qa_set.csv`, 예전 코드 호환 부분 삭제
+- **`concurrency.py`**: 맨 위 주석을 Firestore 기준으로. `DB_PARALLEL = 4`는 다시 재지 않고 그대로 둠
+- **유지하기로 한 것**: `exp_b_hyde_hybrid.py`(실험 당시 코드 그대로), `llm_cache.json`, 실험 B 결과 파일. `20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제
+- **기타**: `.dockerignore`에 `venv/`, 코드 · 문서의 이모지와 `—` 줄표 정리
+- 확인: `python tests/run_offline.py` 18묶음 통과
+
+## 2026-11-27: README 전면 수정, 채팅 모델 표기 통일
 
 - **README** (`2690402`, `885b2ee`)
   - `2690402`: 웹 질문 시점 설명, 여러 사용자 동시 사용, 실험 A 표 마지막 열 "무관 유입률" → "LLM 호출 수"(2-b 126 · 제안 115), 환경변수(`LLM_TIMEOUT_SECONDS` · `EMBED_TIMEOUT_SECONDS`), 실행 명령 옵션, 오프라인 테스트 19묶음, 폴더 구성
   - `885b2ee`: 팀이 쓴 프로젝트 설명(개요 · 기획 의도 · 프로젝트 내용 ①~⑥ · 성과 및 기대효과) 기준으로 다시 구성. "알려진 한계와 다음 단계" 삭제
   - 실험 B 표: Multi-Query 빼고 base / HyDE / Reranker / HyDE + Reranker / Hybrid / HyDE + Hybrid, 정제된 질문 · 다양한 형태 질문(구어체로 바꿔 쓴 같은 질문) 두 기준
-    - Reranker 값은 `experiments/results/exp_b_retrieval_20261116_1624`의 `multi`(→ Reranker) · `both`(→ HyDE + Reranker). 근거: "rerank 결과 지표만 업로드" 커밋이고, 당시 stash의 reranker 코드가 Multi-Query 자리에 rerank를 넣는 구조, multi 시간 2.37초가 실제 Multi-Query(7.3초)와 다름
+    - Reranker 값은 `evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_reranker`의 `multi`(→ Reranker) · `both`(→ HyDE + Reranker). 근거: "rerank 결과 지표만 업로드" 커밋이고, 당시 stash의 reranker 코드가 Multi-Query 자리에 rerank를 넣는 구조, multi 시간 2.37초가 실제 Multi-Query(7.3초)와 다름
   - 수치 정리: Precision 0.412 → 0.585 = **+17.3%p**, F1 0.584 → 0.718 = **+13.4%p**, Recall 1.0 → 0.929 = −7.1%p, 다양한 형태 질문 Recall@5 0.299 → 0.621(+32.2%p) · MRR 0.279 → 0.502
 - **`.env.example`**: `OPENAI_CHAT_MODEL` `claude-haiku-5-5` → `gemini-3.5-flash-lite` (실제 서비스 모델과 맞춤)
 - **PROGRESS.md**: 팀 공유용 안내 문서 → 날짜별 개발 로그로 재구성 (이 문서)
 - PROGRESS ↔ git 대조: 11-19~27 커밋 내용 · 날짜와 문서 기록이 일치함을 확인
 
-## 2026-11-19 — 답변 안내에서 기사 수 빼기
+## 2026-11-19: 답변 안내에서 기사 수 빼기
 
 **한 줄 요약**: DB 기사로 먼저 답할 때 안내 문구에서 "N건"을 뺐습니다. 기능은 그대로입니다.
 
@@ -57,7 +159,7 @@
 
 - 남은 것: `web/app.js:234` 상태 줄의 "N건", `_open_from_db`의 안 쓰는 `when` 변수 (위 "남은 일")
 
-## 2026-11-18 — DB에 저장된 기사로 먼저 답하기 + 참고한 기사 시점 표시 (교수님 피드백)
+## 2026-11-18: DB에 저장된 기사로 먼저 답하기 + 참고한 기사 시점 표시 (교수님 피드백)
 
 `32d3341`. 11-16의 "3번 과정이 모두 끝난 뒤에만 답하기"를 바꿈.
 
@@ -79,7 +181,7 @@
 - 테스트: `check_web.py` 2 · 5번을 새 동작으로 바꿈, 19묶음 통과. 터미널(`run.py`)은 그대로
 - 문서: PROGRESS에 GCP 설정 · 여러 사용자 동시 사용 반영 (`b8d9d46`)
 
-## 2026-11-16 — DB 이전, Hybrid 검색, Cloud Run 배포, 여러 사용자, 웹 디자인
+## 2026-11-16: DB 이전, Hybrid 검색, Cloud Run 배포, 여러 사용자, 웹 디자인
 
 ### DB: Supabase(PostgreSQL + pgvector) → Google Cloud Firestore (`27fb996`)
 
@@ -87,7 +189,7 @@
 - **위치**: Firestore `(default)`, 서울 `asia-northeast3`, Native · Standard. 동시 연결 한도 없음, 1주일 안 써도 안 멈춤
 - **속도** (로컬 → 서울): 문서 읽기 약 66ms, 벡터 검색 약 0.1~0.2초
 - **비용**: 무료 한도 하루 읽기 5만 · 쓰기 2만 · 저장 1GiB. 질문 1번 ≈ 읽기 100~250
-- **코드**: `qupict/db.py`를 Firestore로 다시 씀 (함수 이름 · 인자 그대로). 흩어져 있던 SQL 조회(현황 · 남은 일 세기 · Top 5 · 실험용)도 `db.py` 함수로 모음. `schema.sql` · `docker-compose.yml` 삭제
+- **코드**: `qupict/core/db.py`를 Firestore로 다시 씀 (함수 이름 · 인자 그대로). 흩어져 있던 SQL 조회(현황 · 남은 일 세기 · Top 5 · 실험용)도 `db.py` 함수로 모음. `schema.sql` · `docker-compose.yml` 삭제
 - **벡터 검색**: `find_nearest`(코사인, 정확한 KNN). 청크의 `search_keys`("topic id:판정")와 발행일로 거른 뒤 찾음. 유사도 = 1 − 거리 (pgvector 값과 같음)
 - **데이터 이전**: `tools/migrate_supabase_to_firestore.py`로 6,355건 (임베딩 · topic id 그대로). 14개 topic 모두 벡터 검색 결과가 예전과 같은 청크 · 같은 순서(유사도 차 0.0001 이하)
 - **바뀐 값**: `image_id` 숫자 → 문자열(`"기사키/이미지키"`), `DATABASE_URL` → `FIRESTORE_PROJECT=qupict`, 실험 B 엔진 이름 `pgvector` → `db`
@@ -95,7 +197,7 @@
 
 ### 검색: Hybrid만 쓰기 (`17aa229`, `63ff6e7`, `e1ab303`)
 
-실험 `experiments/exp_b_hyde_hybrid.py` (골든셋 87문항)
+실험 `evaluation/retrieval/exp_b_hyde_hybrid.py` (골든셋 87문항)
 
 | 방식 | 정제된 질문 Recall@5 | 정제된 질문 MRR | 다양한 형태 질문 Recall@5 | 다양한 형태 질문 MRR | 질문당 시간 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -104,7 +206,7 @@
 | **hybrid** | **0.609** | **0.508** | **0.621** | **0.502** | **0.93초** |
 | HyDE + hybrid | 0.598 | 0.501 | 0.621 | 0.489 | 2.39초 |
 
-- 같은 날 Reranker(벡터 후보 15개를 LLM이 0~10점으로 다시 매김)도 비교: 정제된 질문 기준 Recall@5 0.402 · MRR 0.334 · 2.37초, HyDE + Reranker 0.448 · 0.372 · 2.59초 (`b124991`, `exp_b_retrieval_20261116_1624`의 multi · both 자리). Hybrid보다 낮고 느려서 채택 안 함
+- 같은 날 Reranker(벡터 후보 15개를 LLM이 0~10점으로 다시 매김)도 비교: 정제된 질문 기준 Recall@5 0.402 · MRR 0.334 · 2.37초, HyDE + Reranker 0.448 · 0.372 · 2.59초 (`b124991`, `20261116_expB_retrieval_base_hyde_reranker`의 multi · both 자리). Hybrid보다 낮고 느려서 채택 안 함
 - **결정**: hybrid가 가장 정확하고 가장 빠름. 서비스(웹 · `run.py`)는 HyDE · Multi-Query 없이 Hybrid만
 - **검색 순서** (`retrieval.search_topic`)
   ```text
@@ -114,7 +216,7 @@
     ③ RRF        청크 점수 = Σ 1 / (60 + 순위)
     → 상위 5개 청크로 답변
   ```
-- **파일**: `qupict/bm25.py` 새로 추가, `retrieval.py` 기본값 Hybrid, `db.py`에 `search_chunk_rows` · `count_search_chunks`, `web.py`는 준비 끝나면 `warm_up_search`로 키워드 인덱스를 미리 만듦, `exp_b_retrieval.py`에 `hybrid` 추가
+- **파일**: `qupict/answer/bm25.py` 새로 추가, `retrieval.py` 기본값 Hybrid, `db.py`에 `search_chunk_rows` · `count_search_chunks`, `web.py`는 준비 끝나면 `warm_up_search`로 키워드 인덱스를 미리 만듦, `exp_b_retrieval.py`에 `hybrid` 추가
 - **확인** (방송인 강남 "강남이 괌에서 무슨 일을 했어?"): 벡터만 1개 → Hybrid 5개. 키워드 인덱스 처음 약 7초, 이후 질문 약 1.4초
 - **알아 둘 점**
   - 키워드 인덱스는 topic마다 서버 메모리. 검색 대상 청크 수가 바뀌면 자동으로 다시 만듦. 실패하면 벡터 결과만으로 답함
@@ -123,7 +225,7 @@
   - kiwi가 "괌" 같은 짧은 지명을 명사로 못 잡을 때가 있음
   - 예전 방식: `search_topic(..., use_hybrid=False)`(벡터만), `use_hyde=True`
 
-### 실험 B 결과: 팀 골든셋 118문항 (`exp_b_retrieval_20261116_0026`)
+### 실험 B 결과: 팀 골든셋 118문항 (`20261116_expB_retrieval_base_hyde_multiquery`)
 
 - 118문항 중 87문항 평가 (31문항은 `서울여자대학교` 미수집). 87문항 중 **30문항은 검색으로 맞출 수 없음** (근거 기사가 그 topic에 '관련' · '보류'로 없음)
   - 다른 의미 topic에 '무관'으로만 12건 (예: `기업 Apple` 기사가 `과일 사과`에 무관), 다른 검색어 topic 2건, CSV 의미가 다른 듯 1건(isplus), DB에 없음 2건
@@ -177,7 +279,7 @@
 - 실험 C(답변 신뢰성 비교) 코드와 `exp-c` 명령 삭제 (`882e59f`)
 - 로고 · 검색 성능 평가 결과 · 데이터셋 업로드 (`21de411`), README v1 · v2 (`4966087`, `a631d7c`)
 
-## 2026-11-15 — 중복 제거 규칙 변경, 의미 후보 쌓기, 직접 입력 의미 개선
+## 2026-11-15: 중복 제거 규칙 변경, 의미 후보 쌓기, 직접 입력 의미 개선
 
 ### 중복 제거: "하나만 넘어도" → "4개 중 2개 이상" (`5858103`)
 
@@ -220,12 +322,12 @@
 ### 웹 · 골든셋
 
 - Top 5 "비슷한 기사 N건 ▸" 펼치기, 화면 파일을 `index.html` · `style.css` · `app.js`로 분리 (`318a7f6`)
-- **골든셋 CSV**: `experiments/qa_set.yaml` 삭제, 실험이 CSV를 바로 읽음
+- **골든셋 CSV**: `evaluation/retrieval/qa_set.yaml` 삭제, 실험이 CSV를 바로 읽음
   - 열: `query`, `question` 필수 / `sense`, `answer`, `evidence`(`;`로 여러 개), `id`. 한글 열 이름 · cp949도 읽음
   - 읽을 때 DB로 확인: 의미 이름이 달라도 맞춰 찾음, 근거가 이미지 주소면 기사 link로, 중복 기사면 대표 기사 link를 더함
   - `python evaluate.py` 명령 없이 실행하면 번호 메뉴
 
-## 2026-11-14 — 웹 · 질문 개선 (교수님 피드백), 중복 제거 개선
+## 2026-11-14: 웹 · 질문 개선 (교수님 피드백), 중복 제거 개선
 
 면담 피드백: "DB 저장 · 불러오기가 느려 질문이 끊기고 DB를 쓰는 의미가 안 보인다", "앞 질문 맥락이 안 이어진다", "LLM 의존도가 높아 보인다".
 
@@ -267,10 +369,10 @@
 - 중복 제거에는 LLM을 안 씀 (임베딩 · kiwipiepy · 글자 계산). 같은 입력이면 항상 같은 결과
 - 발행일 기준("3일 이상 차이면 중복 아님")은 넣었다가 뺌 (서울여대 입시 기사에서 맞지 않음)
 - 함수가 검색어 목록(`selected.match_terms`)을 받도록 바뀜. `Article.lead_embedding` → `passage_embedding`
-- **확인 스크립트** `experiments/check_dedup.py`: 검색 · 크롤링 → 중복 제거 → 묶인 기사 / 안 묶인 기사를 터미널과 `experiments/results/check_dedup_*.md`로 (DB 저장 · LLM 없음)
+- **확인 스크립트** `evaluation/filtering/check_dedup.py`: 검색 · 크롤링 → 중복 제거 → 묶인 기사 / 안 묶인 기사를 터미널과 `evaluation/filtering/results/check_dedup_*.md`로 (DB 저장 · LLM 없음)
 - **확인 결과** (방송인 강남, 서울여대): content는 대체로 맞게 묶음(같은 사안 0.7~0.83). 잘못 묶인 건 대부분 `noun` 하나 때문 (강남 40건 중 17, 서울여대 42건 중 18). 제목 고유명사가 검색어뿐이면 noun 유사도 1.0. 같은 사안이 여러 묶음으로 쪼개지기도 함 (디올 CEO 이화여대 학위식 6묶음) → 11-15 규칙 변경으로 이어짐
 
-## 2026-11-13 — 판정 · 답변 개선, 라벨링 9개 검색어 완료
+## 2026-11-13: 판정 · 답변 개선, 라벨링 9개 검색어 완료
 
 - **LLM 판정에서 보류 없애기** (`c2f386f`): 응답을 관련 / 무관 두 값으로 제한, "애매해도 더 가까운 쪽" 규칙. DB · 검색의 '보류'는 예전 판정 · 사람 라벨과 맞추려고 그대로 둠. 평가셋 279건에서 판정 못 한 기사 0건
 - **답변 · 판정 개선** (`bbeb841`)
@@ -278,7 +380,7 @@
   - 근거를 못 찾으면 "○○부터 △△까지의 기사 중에서는 …"으로 기간을 밝힘
   - LLM이 답하지 않은 기사는 1건씩 다시 물음
   - 중복 기사는 대표 기사의 판정을 복사해 가짐 (`db.copy_duplicate_judgments`). 인덱싱 · 검색 · 현황은 대표 기사만
-- 애플 · 당근 라벨링 (`dd98f6f`) → **9개 검색어 실험 A 지표 갱신** (`3930ce7`, `evalset/results/exp_a_filtering_20261113_0456`)
+- 애플 · 당근 라벨링 (`dd98f6f`) → **9개 검색어 실험 A 지표 갱신** (`3930ce7`, `evaluation/filtering/results/20261113_expA_filtering_6methods`)
 
 | 방법 | Precision | Recall | F1 | LLM 호출 |
 | --- | ---: | ---: | ---: | ---: |
@@ -289,11 +391,11 @@
 | 2-b LLM 판정만 | 0.578 | 0.953 | 0.720 | 126 |
 | **제안 (규칙 → LLM)** | **0.585** | 0.929 | 0.718 | **115** |
 
-## 2026-11-12 — 라벨링 파일 분리
+## 2026-11-12: 라벨링 파일 분리
 
-- 라벨 JSON을 `evalset/labeled_set_1.json`, `labeled_set_2.json` …으로 검색어 단위로 나눠 저장 (파일당 약 3.5MB, 한 검색어는 한 파일에만, `evalset/labeled_store.py`) (`5849327`)
+- 라벨 JSON을 `evaluation/filtering/labeled_set_1.json`, `labeled_set_2.json` …으로 검색어 단위로 나눠 저장 (파일당 약 3.5MB, 한 검색어는 한 파일에만, `evaluation/filtering/labeled_store.py`) (`5849327`)
 
-## 2026-11-11 — 라벨링 시작, OCR 연결, 크롤링 · 검색 개선
+## 2026-11-11: 라벨링 시작, OCR 연결, 크롤링 · 검색 개선
 
 - **라벨링**: 서울여대 · 베라 · 삼전 JSON 업로드, 이 기준 실험 A 지표 (`33dd314`, `2ad8900`). 중복 제거에 제목 고유명사 TF-IDF(`noun`) 추가
 - **OCR 연결** (`1a87857`): PR #17에 `ocr.py`만 들어가 웹 준비 단계가 오류로 끝나던 문제
@@ -303,17 +405,17 @@
 - **LLM · 임베딩 제한 시간 15초** (`dd33227`): 예전엔 제한이 없어(10분 × 3번) 준비가 수십 분 멈춤. `LLM_TIMEOUT_SECONDS`, `EMBED_TIMEOUT_SECONDS`, 재시도 2번
 - **네이버 검색 순서** (`55d058e`, `7a19e1a`): 관련도순 상위 100건(기간 안)을 후보로 삼고 그 안에서 최신 기사부터, 모자라면 최신순으로 채움. 측정(카카오 30일 100건): 하루 안 기사 50 → 69건, 제목에 검색어가 든 기사 44 → 76건
 
-## 2026-11-10 — 의미 후보 프롬프트 보강, 웹 초안
+## 2026-11-10: 의미 후보 프롬프트 보강, 웹 초안
 
 - **의미 후보 프롬프트** (`8d61396`): 방송인 강남에 LLM이 지어낸 본명("전형수")이 별칭 · 정의로 들어가던 문제. 정의에 본명 · 나이 금지, 별칭에 본명 · 뜻이 여러 개인 일반 단어("사과") · 1~2글자 약자 금지
 - **웹 페이지 초안** (`7e778f2`)
-- 속도 측정 (`experiments/benchmark.py`): 예전 Supabase는 새 연결 약 1.4~1.6초, 쿼리 약 80ms → `qupict/concurrency.py`의 동시 요청 상한 근거
+- 속도 측정 (`evaluation/benchmark.py`): 예전 Supabase는 새 연결 약 1.4~1.6초, 쿼리 약 80ms → `qupict/utils/concurrency.py`의 동시 요청 상한 근거
 
-## 2026-11-09 — 실행 파일 분리, JSON 라벨링, 의미 기반 검색
+## 2026-11-09: 실행 파일 분리, JSON 라벨링, 의미 기반 검색
 
 - **실행 파일 분리** (`c594793`): `run.py`(서비스) / `admin.py`(DB 관리: collect · collect-all · filter-all · index-all · status · init-db) / `evaluate.py`(평가: label · make-qa · exp-a · exp-b · sim). 예전 명령을 치면 옮긴 곳을 알려 줌
-- **JSON 라벨링** (`056975a`): `evalset/build_labeled_set.py`가 검색어를 계속 받아 라벨링 (검색어 → 기간 → 의미 → 수집 → 중복 제거 → 최신 대표 기사부터 1 관련 / 2 무관, 검색어 × 의미당 150건). 라벨은 DB에 쓰지 않음
-- **실험 A를 정답 JSON으로** (`evalset/exp_a_filtering.py`): 라벨링 때 저장한 기준으로 규칙 · LLM 판정을 다시 계산, LLM 판정은 `evalset/results/llm_cache.json`에 캐시. 정답 '보류'는 빼고 시스템 '보류'는 관련으로 셈
+- **JSON 라벨링** (`056975a`): `evaluation/filtering/build_labeled_set.py`가 검색어를 계속 받아 라벨링 (검색어 → 기간 → 의미 → 수집 → 중복 제거 → 최신 대표 기사부터 1 관련 / 2 무관, 검색어 × 의미당 150건). 라벨은 DB에 쓰지 않음
+- **실험 A를 정답 JSON으로** (`evaluation/filtering/exp_a_filtering.py`): 라벨링 때 저장한 기준으로 규칙 · LLM 판정을 다시 계산, LLM 판정은 `evaluation/filtering/results/llm_cache.json`에 캐시. 정답 '보류'는 빼고 시스템 '보류'는 관련으로 셈
 - **검색어 단독 검색 제거**: "검색어 + 연관어"(최대 8개)와 별칭만. 이유: "강남" 단독 결과가 상한을 채워 방송인 강남 기사가 잘 안 들어옴 (300건 중 100건 → 0건)
 - **`targets.yaml` 삭제**: 사람이 적은 값으로 LLM 후보를 덮어쓰던 기능 제거, 모든 곳이 LLM 후보(DB 캐시)만 사용. 1-b 검증어는 `VALIDATION_TERMS`로 옮김
 - **고친 버그**
@@ -321,9 +423,9 @@
   - 임베딩 토큰 한도 초과(351,651 > 300,000) → 한 요청 100건씩 (`EMBED_BATCH_SIZE`)
   - Windows `WinError 10054` 로그 → `setup_console()`에서 Selector 이벤트 루프
 
-## 2026-11-08 — 파이프라인 전 단계 구현 (DB 버전)
+## 2026-11-08: 파이프라인 전 단계 구현 (DB 버전)
 
-- **수집 ↔ DB** (`f72dbb9`, `6af80ac`): `collect_to_db` — topic 저장 → 네이버 검색 → DB에 있는 기사는 연결만 → 새 기사만 크롤링 · 저장. 네이버 뉴스 링크는 크롤링에만 쓰고 저장 안 함
+- **수집 ↔ DB** (`f72dbb9`, `6af80ac`): `collect_to_db`는 topic 저장 → 네이버 검색 → DB에 있는 기사는 연결만 → 새 기사만 크롤링 · 저장. 네이버 뉴스 링크는 크롤링에만 쓰고 저장 안 함
 - **의미 후보 DB 캐시** (`15580e5`): 같은 검색어는 처음 만든 후보만 씀 (temperature=0이어도 연관어가 실행마다 달라 배제어가 바뀌면 실험 재현이 안 됨). 확인: "애플" 3번 중 LLM 1번
 - **필터링** (`92e2ee7`): 중복 제거 → 1차 규칙(연관어 − 배제어, 제목 2점 · 본문 1점, 검색어 없음 또는 ≤ −2면 무관) → 2차 LLM(관련 / 무관 / 보류 + 근거). 규칙으로 '관련'은 주지 않음
   - 확인(방송인 강남 9건): 관련 6 · 무관 3 ("서울 강남구 삼성로" 지역명 등). LLM이 판정을 먼저 쓰고 근거를 나중에 써서 어긋나던 문제 → **근거 먼저** 쓰게 순서 변경
@@ -334,7 +436,7 @@
 - **라벨링 흐름** (`da656d3`, `68b66d9`): 라벨링 전에 중복 제거, 라벨 붙은 기사는 대표로 고정. 대상당 최대 300건 수집, 최신 대표 기사 150건 라벨
 - `old/` 스크립트를 지웠다가 지금 구조에 맞게 복구 (`2da424c`, `552022f`)
 
-## 2026-11-07 — 의미 선택 · 수집 구현, 팀 공용 DB 구축
+## 2026-11-07: 의미 선택 · 수집 구현, 팀 공용 DB 구축
 
 - 폴더 구조 정리 후 import 수정 (`13864c3` 11-06, `a853cb7`)
 - **의미 후보** (`ecad2d5`, `e97a77a`, `cbdd9b5`): LLM이 의미 후보(최대 3개, 정의 · 별칭 · 연관어) 생성 → 선택. 고르지 않은 의미의 연관어 = 배제어
@@ -349,12 +451,12 @@
 - **팀 공용 DB** (`1d28ca3`, `dcd106e`, `c4291f1`): PostgreSQL + pgvector (로컬 Docker → Supabase). 기사는 link 기준 한 번만 저장, 기간은 발행일로 조회 시 결정, 판정(`status`)과 정답(`label`) 분리
 - 의존성: `httpx==0.27.2` 고정 (openai 1.55.0과 0.28의 `proxies` 오류)
 
-## 2026-11-04 ~ 06 — 팀 개발 시작
+## 2026-11-04 ~ 06: 팀 개발 시작
 
 - 팀 개발용 `.gitignore` (`ca9937e`)
 - 기존 코드를 `qupict/`(파이프라인)와 `old/`(예전 평가 스크립트)로 옮김 (`13864c3`, 이름만 변경)
 
-## 2026-07-18 ~ 31 — 프로토타입 (ssshyun1001_개인프로젝트)
+## 2026-07-18 ~ 31: 프로토타입 (ssshyun1001_개인프로젝트)
 
 - 뉴스 QA 첫 버전: 네이버 뉴스 수집 → 필터 → FAISS 검색 → 답변
 - 크롤링 개선, 제외어 필터, HyDE 검색 평가(표본 20개), 데이터셋 추가 검증

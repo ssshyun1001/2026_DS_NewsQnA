@@ -1,5 +1,5 @@
 /* ===========================================================================
-   QuPicT 뉴스 Q&A — 화면 꾸미기 (web/index.html이 불러 쓴다)
+   QuPicT 뉴스 Q&A: 화면 꾸미기 (web/index.html이 불러 쓴다)
 
    파일 구성
      web/index.html   화면의 뼈대 (카드 1~4와 많이 보도된 기사 카드)
@@ -12,7 +12,7 @@
 
 
 /* ---------------------------------------------------------------------------
-   1. 색 변수 — 주요 색은 SWU BLUE, 나머지는 서울여대 색 계열에서 골라 쓴다
+   1. 색 변수: 주요 색은 SWU BLUE, 나머지는 서울여대 색 계열에서 골라 쓴다
       출처: https://www.swu.ac.kr/swu/797/subview.do (UI 색상)
 
         SWU BLUE    Pantone 2747C   R16 G16 B119  → #101077  주요 색 (QuPicT 로고와 같은 색)
@@ -204,7 +204,7 @@ button:disabled { background: var(--disabled); cursor: default; }
 /* 테두리만 있는 버튼 (지금은 쓰지 않지만 남겨 둠) */
 button.ghost { background: transparent; color: var(--accent-text); border: 1px solid var(--line-strong); }
 
-/* 카드 맨 아래 버튼 자리 (1번 [의미 찾기], 2번 [이 의미로 뉴스 모으기]) — 입력칸 · 목록과 띄운다 */
+/* 카드 맨 아래 버튼 자리 (1번 [의미 찾기], 2번 [이 의미로 뉴스 모으기]): 입력칸 · 목록과 띄운다 */
 .actions { margin-top: 14px; }
 
 

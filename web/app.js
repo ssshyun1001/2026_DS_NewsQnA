@@ -1,5 +1,5 @@
 /* ===========================================================================
-   QuPicT 뉴스 Q&A — 화면 동작 (web/index.html이 불러 쓴다)
+   QuPicT 뉴스 Q&A: 화면 동작 (web/index.html이 불러 쓴다)
 
    서버(web.py)가 이 파일을 /static/app.js 주소로 내보낸다.
    index.html의 맨 아래에서 불러오므로, 이 파일이 실행될 때는 화면의 칸 · 버튼이 이미 다 만들어져 있다.
@@ -204,11 +204,12 @@ function hotFailed() {
    3. 진행 상황 확인  (3번 카드, 서버의 준비 작업을 몇 초마다 확인)
    --------------------------------------------------------------------------- */
 
-// 서버 응답 j = { status, logs, session_id, label, error, elapsed, images, hot, hot_articles, db_articles, basis }
+// 서버 응답 j = { status, logs, session_id, label, error, elapsed, images, hot, hot_articles, db_articles, basis, db_collected }
 //   status   "running"(준비 중) / "done"(완료) / "error"(실패)
 //   session_id  질문을 받을 수 있게 되면 채워진다: DB에 저장된 기사가 있으면 준비 중에, 없으면 3번 과정이 모두 끝난 뒤
 //   db_articles 준비 전에 DB에 있던 질문 가능 기사 수 (null 확인 중, 0 없음 → 새 기사를 저장한 뒤에 답함)
 //   basis    세션의 답변 기준: stage "db"(저장해 둔 기사로 먼저 답하는 중) / "fresh"(새 기사까지 모두 들어감)
+//   db_collected  먼저 답할 때 쓰는 기사를 마지막으로 수집한 날짜 ("11월 16일", 모르면 "")
 //   images   준비 완료 뒤 이미지 속 글자 읽기(OCR): "" 안 함 / "running" / "done"
 //   hot      준비 완료 뒤 많이 보도된 기사 정리: "" / "running" / "done" / "error"
 // 다시 확인하는 간격: 준비 중 1.5초, Top 5 정리 중 1초, 이미지 읽는 중 · 새 기사 반영 전 3초. 모두 끝나면 멈춘다.
@@ -231,7 +232,7 @@ async function poll(jobId) {
     }
     if (fresh) state.fresh.resolve();         // 새 기사까지 들어감: "근거 없음"으로 미룬 질문을 다시 묻는다
     $("qa-note").textContent = fresh ? ""
-      : early ? `DB에 저장된 기사 ${j.db_articles}건으로 먼저 답합니다. 새 기사 수집 · 정리가 끝나면 그 기사까지 넣어 답합니다.`
+      : early ? `${j.db_collected ? j.db_collected + "까지 수집한" : "DB에 저장된"} 기사로 먼저 답합니다. 새 기사 수집 · 정리가 끝나면 그 기사까지 넣어 답합니다.`
       : j.db_articles === 0 ? "DB에 저장된 관련 기사가 없어서, 새 기사를 모아 저장한 뒤에 답합니다. 질문은 지금 적어 두어도 됩니다."
       : $("qa-note").textContent;
     if (j.status === "running") {
@@ -280,7 +281,7 @@ async function poll(jobId) {
    --------------------------------------------------------------------------- */
 
 // 중복이 많이 묶인 기사 순으로 제목(원문 링크) · 한 줄 요약 · 언론사 · 날짜 · 비슷한 기사 수.
-// 한 줄 요약은 LLM이 쓴 글이 아니라, 묶인 기사들이 공통으로 쓴 기사 속 문장 그대로다 (qupict/hot.py). 없으면 줄을 뺀다.
+// 한 줄 요약은 LLM이 쓴 글이 아니라, 묶인 기사들이 공통으로 쓴 기사 속 문장 그대로다 (qupict/prepare/hot.py). 없으면 줄을 뺀다.
 // j.hot_articles = [{ title, link, press, pub_date, duplicates, summary, similar: [{ title, link, press, pub_date }] }]
 function renderHot(j) {
   $("c-hot").classList.remove("hidden");

@@ -1,15 +1,16 @@
 """
-QuPicT 평가 실행 파일 — 정답 라벨, 질문 세트, 실험 A·B (기획안 7단계)
+QuPicT 평가 실행 파일: 정답 라벨, 질문 세트, 실험 A·B (기획안 7단계)
 
     python evaluate.py label   [--target 강남] [--limit 150]  최신 대표 기사 150건에 정답 라벨 (관련 / 무관 / 보류)
-    python evaluate.py make-qa [--target 강남] [--suggest]    실험 B용 질문 세트 만들기 (experiments/qa_set.csv에 추가)
-    python evaluate.py exp-a   [--target 강남]                실험 A: 필터링 방법 비교 (정답 JSON evalset/labeled_set_*.json 기준)
+    python evaluate.py make-qa [--target 강남] [--suggest]    실험 B용 질문 세트 만들기 (evaluation/retrieval/qa_set.csv에 추가)
+    python evaluate.py exp-a   [--target 강남]                실험 A: 필터링 방법 비교 (정답 JSON evaluation/filtering/labeled_set_*.json 기준)
     python evaluate.py exp-b   [--target 강남] [--faiss]      실험 B: 검색 방식 비교 (Recall@5, MRR)
-        실험 B · sim은 질문 세트 experiments/qa_set.csv를 읽는다. --qa 골든셋.csv로 다른 CSV를 줄 수 있다
+        실험 B · sim은 질문 세트 evaluation/retrieval/qa_set.csv를 읽는다. --qa 골든셋.csv로 다른 CSV를 줄 수 있다
     python evaluate.py sim     [--target 강남] ["질문"]       유사도 확인: 기준값 없이 청크 유사도 보기
                                                               (질문 없이 → 질문 세트로 기준값 0.40/0.45/0.50 비교)
 
-    결과는 experiments/results/에 저장된다. 실험 코드는 experiments/ 폴더에 있다.
+    결과는 실험 A는 evaluation/filtering/results/, 실험 B · sim은 evaluation/retrieval/results/에 저장된다.
+    실험 코드는 evaluation/ 폴더에 있다 (filtering/ = 실험 A, retrieval/ = 실험 B).
 
 ※ 지금은 평가도 서비스 DB를 읽는다 (라벨은 DB의 article_topics.label에 저장).
   팀에서 "평가는 정답 JSON만 쓴다"로 정해서, 라벨·실험이 JSON 평가셋을 쓰도록 바꿀 예정이다.
@@ -26,13 +27,13 @@ import asyncio
 import sys
 from pathlib import Path
 
-from qupict.cli import choose_number, setup_console
+from qupict.utils.cli import choose_number, setup_console
 
 setup_console()
 
 
 # ---------------------------------------------------------------------------
-# label — 정답 라벨 붙이기
+# label: 정답 라벨 붙이기
 # ---------------------------------------------------------------------------
 
 LABEL_KEYS = {"1": "관련", "2": "무관", "3": "보류"}
@@ -46,7 +47,7 @@ LABEL_GUIDE = """\
 
 def cmd_label(query: str | None, limit: int | None = None) -> None:
     """대상마다 중복 제거 후 최신 대표 기사 limit건(기본 150)에 정답 라벨을 붙인다."""
-    from qupict import db
+    from qupict.core import db
     from qupict.pipeline import LABEL_PER_TARGET, articles_to_label, topic_status
 
     limit = LABEL_PER_TARGET if limit is None else limit
@@ -61,7 +62,7 @@ def cmd_label(query: str | None, limit: int | None = None) -> None:
     record = db.get_topic(topic.query, topic.sense_name)
 
     # [2단계 중복 제거] 비슷한 기사는 대표 기사 하나만 라벨을 붙이면 된다 (임베딩만, LLM 판정 없음)
-    from qupict.filtering import dedup_topic
+    from qupict.prepare.filtering import dedup_topic
     print("\n중복 기사 찾는 중 (임베딩만 씀, LLM 판정 없음)…")
     duplicates = asyncio.run(dedup_topic(topic.topic_id, record.selected.match_terms))
     print(f"  비슷한 기사 {len(duplicates)}건을 중복으로 표시했습니다 → 대표 기사만 보여 줍니다."
@@ -129,8 +130,8 @@ def cmd_label(query: str | None, limit: int | None = None) -> None:
 # ---------------------------------------------------------------------------
 
 def cmd_make_qa(query: str | None, suggest: bool) -> None:
-    from experiments.qa_set import QA_PATH, make_qa
-    from qupict import db
+    from evaluation.retrieval.qa_set import QA_PATH, make_qa
+    from qupict.core import db
     from qupict.pipeline import topic_status
 
     topics = [t for t in topic_status() if t.llm_relevant and (query is None or t.query == query)]
@@ -146,8 +147,8 @@ def cmd_make_qa(query: str | None, suggest: bool) -> None:
 
 
 def cmd_sim(query: str | None, question: str | None, qa_path=None) -> None:
-    """유사도 확인. 질문이 있으면 그 질문 하나, 없으면 질문 세트 전체 (experiments/similarity.py)"""
-    from experiments import similarity
+    """유사도 확인. 질문이 있으면 그 질문 하나, 없으면 질문 세트 전체 (evaluation/retrieval/similarity.py)"""
+    from evaluation.retrieval import similarity
     from qupict.pipeline import stored_topics, topic_label
 
     if not question:
@@ -185,17 +186,17 @@ def _parser() -> argparse.ArgumentParser:
     eb = sub.add_parser("exp-b", help="실험 B: 검색 방식 비교")
     eb.add_argument("--target")
     eb.add_argument("--faiss", action="store_true", help="예전 FAISS 검색도 비교")
-    eb.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 experiments/qa_set.csv)")
+    eb.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 evaluation/retrieval/qa_set.csv)")
     sm = sub.add_parser("sim", help="유사도 확인 (기준값 없이)")
     sm.add_argument("question", nargs="?", help="볼 질문 (없으면 질문 세트 전체)")
     sm.add_argument("--target")
-    sm.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 experiments/qa_set.csv)")
+    sm.add_argument("--qa", type=Path, help="질문 세트 CSV (기본 evaluation/retrieval/qa_set.csv)")
     return p
 
 
 MENU = [
-    ("exp-b", "실험 B: 검색 평가 (Recall@5, MRR) — 질문 세트 CSV 기준"),
-    ("sim", "유사도 확인 — 질문 세트 CSV 기준"),
+    ("exp-b", "실험 B: 검색 평가 (Recall@5, MRR), 질문 세트 CSV 기준"),
+    ("sim", "유사도 확인: 질문 세트 CSV 기준"),
     ("make-qa", "질문 세트 만들기"),
     ("label", "정답 라벨 붙이기"),
     ("exp-a", "실험 A: 필터링 방법 비교"),
@@ -218,10 +219,10 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "make-qa":
         cmd_make_qa(args.target, args.suggest)
     elif args.command == "exp-a":
-        from evalset.exp_a_filtering import main as exp_a
+        from evaluation.filtering.exp_a_filtering import main as exp_a
         exp_a(args.target)
     elif args.command == "exp-b":
-        from experiments.exp_b_retrieval import main as exp_b
+        from evaluation.retrieval.exp_b_retrieval import main as exp_b
         exp_b(args.target, args.faiss, args.qa)
     elif args.command == "sim":
         cmd_sim(args.target, args.question, args.qa)

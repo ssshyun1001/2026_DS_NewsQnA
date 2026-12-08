@@ -1,5 +1,5 @@
 """
-QuPicT 웹 서비스 — run.py의 질문 서비스를 브라우저 화면으로 쓴다
+QuPicT 웹 서비스: run.py의 질문 서비스를 브라우저 화면으로 쓴다
 
     python web.py                 http://127.0.0.1:8000 에서 실행
     python web.py --port 8080     포트 바꾸기
@@ -11,7 +11,7 @@ QuPicT 웹 서비스 — run.py의 질문 서비스를 브라우저 화면으로
     3) 진행 상황 보기               → GET  /api/jobs/{id}     단계별 로그를 몇 초마다 확인
        많이 보도된 기사 Top 5       → (같은 응답의 hot_articles) 준비 완료 뒤, 중복이 많이 묶인 기사 한 줄 요약 · 링크
     4) 질문하기                     → POST /api/ask/stream    [5단계] 검색 · 답변 (만들어지는 대로 한 줄씩 보냄)
-                                       POST /api/ask           같은 답변을 다 만든 뒤 한 번에 (예전 방식)
+                                       POST /api/ask           같은 답변을 다 만든 뒤 한 번에
 
 준비하는 동안에도 질문 칸이 열려 있다 (DB 버전).
     - 이 검색어 · 의미로 예전에 DB에 저장해 둔 기사가 있으면: 준비를 시작하는 동시에 그 기사로 먼저 답한다 (_open_from_db).
@@ -25,7 +25,7 @@ QuPicT 웹 서비스 — run.py의 질문 서비스를 브라우저 화면으로
     - 준비 작업은 사용자마다 따로 백그라운드 스레드에서 돈다.
     - 같은 검색어 · 의미는 한 번에 한 작업만 준비한다 (_topic_lock). 두 번째 사용자는 기다렸다가 저장된 결과를 그대로 쓴다.
     - Top 5 정리는 따로 돌아서 질문을 막지 않는다. Kiwi(형태소 분석기)는 서버를 켤 때 한 번만 만든다.
-    - LLM · 임베딩 요청은 서버 전체 동시 상한(qupict.llm.llm_slot) 안에서 보낸다.
+    - LLM · 임베딩 요청은 서버 전체 동시 상한(qupict.core.llm.llm_slot) 안에서 보낸다.
 
 세션(준비한 뉴스)은 서버 메모리에만 있다 → 서버를 끄면 사라진다. 사용자가 페이지를 나가거나(/api/leave)
 1시간 안 쓰면(_sweep) 그 사용자의 작업 · 대화 기록도 지운다. DB 버전은 DB에 쌓인 것을 다시 쓰므로
@@ -52,9 +52,9 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from qupict.cli import setup_console
-from qupict.config import settings, validate_settings
-from qupict.schemas import Answer, SelectedSense, SenseCandidates
+from qupict.utils.cli import setup_console
+from qupict.core.config import settings, validate_settings
+from qupict.core.schemas import Answer, SelectedSense, SenseCandidates
 
 setup_console()
 
@@ -68,7 +68,7 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 @app.middleware("http")
 async def _always_check_for_new_screen(request, call_next):
     """화면 파일(/, /static/…)은 브라우저가 쓸 때마다 새 버전이 있는지 서버에 물어보게 한다 (Cache-Control: no-cache).
-    없으면 브라우저가 예전 app.js · style.css · 로고를 한동안 그대로 써서, 배포한 수정이 바로 보이지 않았다.
+    없으면 브라우저가 이전 app.js · style.css · 로고를 한동안 그대로 써서, 배포한 수정이 바로 보이지 않는다.
     바뀐 게 없으면 서버는 "그대로"(304)만 답하므로 파일을 다시 받지 않는다 → 느려지지 않는다."""
     response = await call_next(request)
     if request.url.path == "/" or request.url.path.startswith("/static/"):
@@ -99,6 +99,12 @@ class Job:
 
 
 _KST = timezone(timedelta(hours=9))     # 화면에 보이는 시각은 한국 시간 (서버(Cloud Run)는 UTC로 돈다)
+
+
+def _day(at: datetime) -> str:
+    """시각 → 날짜만. 예: "11월 16일" (한국 시간)"""
+    k = at.astimezone(_KST) if at.tzinfo else at
+    return f"{k.month}월 {k.day}일"
 
 
 def _when(at: datetime) -> str:
@@ -146,7 +152,7 @@ class Session:
     basis: Optional[Basis] = None      # DB 버전: 답변이 참고한 기사 시점 (메모리 버전은 None)
 
     def ask(self, question: str, on_token: Optional[Callable[[str], None]] = None) -> Answer:
-        from qupict.qa import history_text
+        from qupict.answer.qa import history_text
 
         with _lock:
             self.last_used = time.time()
@@ -245,7 +251,6 @@ class PrepareRequest(BaseModel):
     sense_name: str = ""                    # 후보 이름 (있으면 번호 대신 이것으로 찾는다: 후보 순서는 고른 횟수에 따라 바뀔 수 있음)
     custom_description: str = ""            # "기타 (직접 입력)" 설명
     max_articles: int = Field(default=100, ge=1, le=500)
-    memory: bool = False                    # DB 없이 메모리(FAISS) 버전
 
 
 class LeaveRequest(BaseModel):
@@ -278,7 +283,7 @@ def info() -> dict:
 
 @app.post("/api/senses")
 def senses(req: SensesRequest) -> dict:
-    from qupict.sense import load_sense_candidates
+    from qupict.prepare.sense import load_sense_candidates
 
     query = req.query.strip()
     # 같은 검색어의 의미 후보는 한 번에 한 명만 만든다 (_query_lock).
@@ -313,7 +318,7 @@ def _select(req: PrepareRequest) -> SelectedSense:
     """고른 의미를 만들고 DB에 기록한다 (고른 횟수, 새 직접 입력 의미 저장 → 다음부터 후보로 나온다).
     기록은 뒤에서 한다: 기록이 끝나기를 기다리지 않고 바로 준비 작업을 시작한다 (DB 왕복 약 0.1~0.2초 절약).
     기록이 실패해도 경고만 출력하고 작업에는 영향이 없다."""
-    from qupict import sense
+    from qupict.prepare import sense
 
     query = req.query.strip()
     with _lock:
@@ -330,7 +335,7 @@ def _remember_thread(fn, *args) -> threading.Thread:
 
 
 def _choose(req: PrepareRequest, candidates) -> SelectedSense:
-    from qupict.sense import select_described_sense, select_sense
+    from qupict.prepare.sense import select_described_sense, select_sense
 
     if req.sense_name:
         names = [s.name for s in candidates.senses]
@@ -352,7 +357,7 @@ def _choose(req: PrepareRequest, candidates) -> SelectedSense:
 # ---------------------------------------------------------------------------
 
 def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: bool) -> None:
-    from qupict import hot
+    from qupict.prepare import hot
 
     job = _jobs[job_id]
     start = time.perf_counter()
@@ -377,8 +382,8 @@ def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: 
 
     try:
         if memory:
-            from qupict.qa import answer_period, answer_subject, generate_answer, oldest_date
-            from qupict.retrieval import retrieve_relevant_articles
+            from qupict.answer.qa import answer_period, answer_subject, generate_answer, oldest_date
+            from qupict.answer.retrieval import retrieve_relevant_articles
             from run import collect_news
 
             news = asyncio.run(collect_news(selected, req.period_days, req.max_articles, log=log))
@@ -392,8 +397,8 @@ def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: 
                 return generate_answer(question, relevant, on_token=on_token, subject=answer_subject(selected),
                                        period=answer_period(oldest), history=history)
         else:
-            from qupict.qa import NO_HISTORY, answer_period, answer_subject, generate_answer_from_chunks
-            from qupict.retrieval import search_topic, warm_up_search
+            from qupict.answer.qa import NO_HISTORY, answer_period, answer_subject, generate_answer_from_chunks
+            from qupict.answer.retrieval import search_topic, warm_up_search
             from run import oldest_searchable_or_none, prepare_topic, wait_after_prepare
 
             # 질문에 답할 때 쓰는 topic · 기간 시작. 먼저 답할 때는 DB에 있던 값, 준비가 끝나면 새 값으로 바꾼다
@@ -432,7 +437,7 @@ def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: 
 
             # 같은 검색어 · 의미를 다른 사용자가 준비하는 중이면 (_topic_lock):
             #   끝나기를 기다렸다가 그 결과를 그대로 쓴다 → 같은 기사를 다시 수집 · 판정 · 임베딩하지 않고, 거의 같이 끝난다.
-            #   (다시 수집하면 그새 네이버 결과가 조금 바뀌어 몇 건을 또 판정하느라 10초 넘게 더 걸렸다. 측정: 3명 동시 25 · 38 · 40초)
+            #   (다시 수집하면 그새 바뀐 네이버 결과 몇 건을 또 판정하느라 10초 넘게 더 걸린다)
             #   단, 그 준비가 이번 요청보다 짧은 기간 · 적은 기사 수였으면 이어서 직접 준비한다.
             key = _topic_key(selected)
             topic_lock = _topic_lock(selected)
@@ -479,7 +484,7 @@ def _run_job(job_id: str, selected: SelectedSense, req: PrepareRequest, memory: 
 
     # 준비 완료 뒤: 많이 보도된 기사 Top 5 (중복이 많이 묶인 대표 기사 + 한 줄 요약. LLM 없이 묶음이 공통으로 쓴 문장을 고른다).
     # 다른 스레드에서 따로 돌린다 → 질문은 Top 5를 기다리지 않는다.
-    # (Top 5 요약은 형태소 분석이라 CPU를 많이 써서, 여러 사용자가 몰리면 10초 넘게 걸린다. 측정: 3명 동시 약 12초)
+    # (Top 5 요약은 형태소 분석이라 CPU를 많이 써서, 여러 사용자가 몰리면 10초 넘게 걸린다)
     # 실패해도 질문 답변에는 영향이 없다.
     def make_hot() -> None:
         try:
@@ -525,8 +530,8 @@ def _open_from_db(job: Job, selected: SelectedSense, period_days: int, current: 
     (판정 관련 · 보류 + 청크 있음 + 기간 안)가 DB에 있으면, 준비가 끝나기 전에 그 기사로 먼저 질문을 받는다.
     없으면(처음 찾는 대상 · 기간 안 기사 없음) 먼저 답하지 않는다 → 새 기사를 모아 DB에 저장한 뒤에 답한다.
     조회가 실패해도 준비에는 영향이 없다 (준비가 끝나면 평소처럼 열린다)."""
-    from qupict import db
-    from qupict.retrieval import searchable_stats, warm_up_search
+    from qupict.core import db
+    from qupict.answer.retrieval import searchable_stats, warm_up_search
 
     try:
         record = db.get_topic(selected.query, selected.sense.name)
@@ -539,8 +544,7 @@ def _open_from_db(job: Job, selected: SelectedSense, period_days: int, current: 
         basis.db_articles, basis.db_collected_at = count, record.last_collected_at
         threading.Thread(target=warm_up_search, args=(record.id,), daemon=True).start()   # 키워드 인덱스 미리
         open_early()
-        when = f" (마지막 수집 {_when(record.last_collected_at)})하여 참고한 답변입니다" if record.last_collected_at else ""
-        log(f"새 기사 수집 · 정리가 끝나면 그 기사까지 넣어 답합니다.")
+        log("새 기사 수집 · 정리가 끝나면 그 기사까지 넣어 답합니다.")
     except Exception as e:
         traceback.print_exc()
         job.db_articles = 0
@@ -548,7 +552,7 @@ def _open_from_db(job: Job, selected: SelectedSense, period_days: int, current: 
 
 
 def _hot_payload(h) -> dict:
-    """많이 보도된 기사 하나 → 화면에 보낼 내용 (qupict.hot.HotArticle)
+    """많이 보도된 기사 하나 → 화면에 보낼 내용 (qupict.prepare.hot.HotArticle)
     similar: 묶인 비슷한 기사 목록 (화면에서 "비슷한 기사 N건"을 누르면 펼쳐진다)"""
     day = lambda d: d.strftime("%Y-%m-%d") if d else ""
     return {"title": h.title, "link": h.link, "press": h.press or "알 수 없음",
@@ -564,12 +568,12 @@ def prepare(req: PrepareRequest) -> dict:
     except EnvironmentError as e:
         raise HTTPException(500, str(e))
     selected = _select(req)
-    memory = req.memory or not settings.has_db
+    memory = not settings.has_db               # 메모리(FAISS) 버전은 DB 설정이 없을 때만 쓴다
     label = f"{selected.query} ({selected.sense.name})"
     job_id = uuid.uuid4().hex
     job = Job(label=label)
     job.logs.append(f"[0단계] 선택한 의미 → {selected.sense.name}: {selected.sense.definition}")
-    if memory and not req.memory:
+    if memory:
         job.logs.append("FIRESTORE_PROJECT가 없어 DB 없이(메모리 버전으로) 실행합니다.")
     _sweep()                                   # 새 작업을 받을 때 오래 안 쓴 작업 · 세션을 같이 정리한다
     with _lock:
@@ -597,7 +601,9 @@ def job_status(job_id: str) -> dict:
             "hot": job.hot, "hot_articles": job.hot_articles, "elapsed": round(job.elapsed, 1),
             # db_articles: 준비 전에 DB에 있던 질문 가능 기사 수 (None 확인 중, 0 없음 → 저장 뒤에 답함)
             # basis: 세션이 열렸으면 {"stage": "db"(먼저 답하는 중) / "fresh"(새 기사까지), "note": 화면 안내}
-            "db_articles": job.db_articles, "basis": job.basis.payload() if job.basis else None}
+            # db_collected: 먼저 답할 때 쓰는 기사를 마지막으로 수집한 날짜 (예: "11월 16일", 모르면 "")
+            "db_articles": job.db_articles, "basis": job.basis.payload() if job.basis else None,
+            "db_collected": _day(job.basis.db_collected_at) if job.basis and job.basis.db_collected_at else ""}
 
 
 # ---------------------------------------------------------------------------
@@ -613,7 +619,7 @@ def _get_session(session_id: str) -> Session:
 
 @app.post("/api/ask")
 def ask(req: AskRequest) -> dict:
-    """답변을 다 만든 뒤 한 번에 돌려준다 (예전 방식. 화면은 /api/ask/stream을 쓴다).
+    """답변을 다 만든 뒤 한 번에 돌려준다 (화면은 /api/ask/stream을 쓴다).
     먼저 답하는 중에 근거가 DB에 없으면 {"wait": true, …}: 새 기사 저장이 끝난 뒤 다시 물으면 답한다."""
     session = _get_session(req.session_id)
     basis = _basis_payload(session)
@@ -676,7 +682,7 @@ def ask_stream(req: AskRequest) -> StreamingResponse:
 
 def _answer_payload(answer: Answer, basis: Optional[dict] = None) -> dict:
     """답변 → 화면에 보낼 내용. 답변에서 실제로 인용한 기사만 출처로 보여 준다
-    (번호는 답변 속 "(기사 N)"과 같게 유지) — run.print_answer와 같은 규칙.
+    (번호는 답변 속 "(기사 N)"과 같게 유지): run.print_answer와 같은 규칙.
     basis: 어느 때 저장된 기사를 참고한 답변인지 (_basis_payload, 메모리 버전은 None)"""
     shown = answer.cited or list(range(1, len(answer.sources) + 1))
     sources = []
@@ -710,7 +716,8 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args()
     print(f"브라우저에서 http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{args.port} 을 여세요.")
-    from qupict import collect, db, filtering
+    from qupict.prepare import collect, filtering
+    from qupict.core import db
     db.warm_up()                # DB 클라이언트 · 인증 토큰을 서버를 켤 때 미리 준비해 둔다 → 첫 요청이 빨라짐
     collect.warm_up_parser()    # 크롤링 해석용 프로세스(띄우는 데 약 2초)도 미리 띄워 둔다
     filtering.warm_up_kiwi()    # 형태소 분석기 Kiwi(약 500MB, 몇 초)도 뒤에서 미리 만든다 → 첫 사용자가 기다리지 않고, 한 번만 만든다

@@ -1,5 +1,5 @@
 """
-QuPicT 서비스 DB 관리 실행 파일 — 서비스 DB를 미리 채우고 상태를 보는 명령
+QuPicT 서비스 DB 관리 실행 파일: 서비스 DB를 미리 채우고 상태를 보는 명령
 
 왜 필요한가
     python run.py 강남 30 은 질문할 때 수집 → 필터 → 인덱싱을 그 자리에서 해서 몇 분씩 걸린다.
@@ -27,8 +27,8 @@ import argparse
 import asyncio
 import sys
 
-from qupict.cli import setup_console
-from qupict.config import validate_settings
+from qupict.utils.cli import setup_console
+from qupict.core.config import validate_settings
 
 setup_console()
 
@@ -62,7 +62,7 @@ def _collect_title(days: int, max_articles: int) -> str:
 
 def cmd_collect(query: str, days: int, max_articles: int | None = None) -> None:
     """새 대상 추가: LLM 의미 후보에서 고르고 topic으로 저장한 뒤 수집 → 중복 제거."""
-    from qupict.collect import build_search_terms
+    from qupict.prepare.collect import build_search_terms
     from qupict.pipeline import COLLECT_MAX_PER_TARGET, choose_topic, collect_target
     validate_settings()
     max_articles = COLLECT_MAX_PER_TARGET if max_articles is None else max_articles
@@ -111,7 +111,7 @@ def cmd_status() -> None:
 
 
 def cmd_init_db() -> None:
-    from qupict.db import init_db
+    from qupict.core.db import init_db
     for line in init_db():
         print(line)
     print("Firestore 인덱스는 처음 만들 때 몇 분 걸립니다 (GCP 콘솔 → Firestore → 색인에서 상태 확인).")

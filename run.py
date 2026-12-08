@@ -1,19 +1,18 @@
 """
-QuPicT 서비스 실행 파일 — 사용자가 검색어로 뉴스를 모으고 질문하는 서비스만 들어 있다
+QuPicT 서비스 실행 파일: 사용자가 검색어로 뉴스를 모으고 질문하는 서비스만 들어 있다
 
     python run.py 애플 30                 검색어 + 기간(일) → 의미 선택 → 수집 → 필터 → 인덱싱 → 질문
     python run.py                         검색어·기간을 입력받기
     python run.py 애플 30 --max 30        수집할 최대 기사 수 (기본 100)
-    python run.py 애플 30 --memory        DB 없이 메모리에서 (예전 방식, FAISS 검색)
-    python run.py 애플 30 --timing        단계별 걸린 시간 표 보기 (속도 측정, qupict/timing.py)
+    python run.py 애플 30 --timing        단계별 걸린 시간 표 보기 (속도 측정, qupict/utils/timing.py)
 
 흐름 (실제 일은 qupict/의 단계 파일이 한다)
-    [0단계] 의미 선택     qupict/sense.py
-    [1단계] 수집          qupict/collect.py
-    [2·3단계] 필터링      qupict/filtering.py
-    [4단계] 인덱싱        qupict/indexing.py
-    [5단계] 검색 · 답변   qupict/retrieval.py · qupict/qa.py
-    저장                  qupict/db.py (서비스 DB, Firestore)
+    [0단계] 의미 선택     qupict/prepare/sense.py
+    [1단계] 수집          qupict/prepare/collect.py
+    [2·3단계] 필터링      qupict/prepare/filtering.py
+    [4단계] 인덱싱        qupict/prepare/indexing.py
+    [5단계] 검색 · 답변   qupict/answer/retrieval.py · qupict/answer/qa.py
+    저장                  qupict/core/db.py (서비스 DB, Firestore)
 
 다른 용도의 실행 파일
     python admin.py ...       서비스 DB 관리: 12개 대상 미리 수집·판정·인덱싱, 현황, 테이블 만들기
@@ -29,10 +28,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
-from qupict import timing
-from qupict.cli import read_line, read_period_days, setup_console
-from qupict.config import settings, validate_settings
-from qupict.schemas import Answer, Article, SelectedSense
+from qupict.utils import timing
+from qupict.utils.cli import read_line, read_period_days, setup_console
+from qupict.core.config import settings, validate_settings
+from qupict.core.schemas import Answer, Article, SelectedSense
 
 setup_console()
 
@@ -85,7 +84,7 @@ def run_qa_loop(label: str, answer_fn: Callable[[str], Answer], streamed: bool =
     if first_question:
         timing.reset()
         print_answer(answer_fn(first_question), streamed=streamed)
-        timing.report(f"질문 답변 — {first_question[:20]}")
+        timing.report(f"질문 답변: {first_question[:20]}")
     print(f"\n'{label}' 뉴스에 대해 자유롭게 질문하세요. (종료: {'/'.join(sorted(_EXIT_COMMANDS))})\n")
     while True:
         question = read_line("질문> ")
@@ -94,12 +93,12 @@ def run_qa_loop(label: str, answer_fn: Callable[[str], Answer], streamed: bool =
             break
         timing.reset()
         print_answer(answer_fn(question), streamed=streamed)
-        timing.report(f"질문 답변 — {question[:20]}")
+        timing.report(f"질문 답변: {question[:20]}")
 
 
 def _choose_sense(topic: str) -> SelectedSense:
     """[0단계] 의미 후보(DB 캐시 또는 LLM) → 사용자 선택"""
-    from qupict.sense import choose_sense_interactively, load_sense_candidates
+    from qupict.prepare.sense import choose_sense_interactively, load_sense_candidates
 
     candidates, source = load_sense_candidates(topic)
     print(f"[0단계] 의미 후보 → {source}")
@@ -128,10 +127,10 @@ async def prepare_topic(selected: SelectedSense, period_days: int, max_articles:
     수집 뒤 판정·인덱싱할 기사가 남았는지 먼저 센다 (pipeline.count_pending, 약 0.2초).
     0건인 단계는 부르지 않는다: 할 일이 없어도 각 단계가 topic 기사 전체를 DB에서 불러와 1.5초씩 걸렸기 때문.
     같은 검색어를 다시 준비할 때 DB에 쌓인 판정·청크를 그대로 쓰는 것이 로그에 그대로 보인다."""
-    from qupict import db
-    from qupict.collect import build_search_terms, collect_to_db
-    from qupict.filtering import filter_topic
-    from qupict.indexing import INDEX_STATUSES, index_topic
+    from qupict.core import db
+    from qupict.prepare.collect import build_search_terms, collect_to_db
+    from qupict.prepare.filtering import filter_topic
+    from qupict.prepare.indexing import INDEX_STATUSES, index_topic
     from qupict.pipeline import count_pending
 
     timing.reset()
@@ -175,7 +174,7 @@ IMAGE_TEXT_NAMES = {"ocr": "이미지 속 글자 읽기(OCR)", "vlm": "이미지
 
 def image_text_mode() -> str | None:
     """준비 완료 뒤 할 이미지 → 글 방법 ("ocr" / "vlm"). 하지 않으면 None.
-    설정은 IMAGE_TEXT (qupict/config.py). OCR인데 easyocr가 설치되어 있지 않으면 하지 않는다."""
+    설정은 IMAGE_TEXT (qupict/core/config.py). OCR인데 easyocr가 설치되어 있지 않으면 하지 않는다."""
     mode = settings.image_text
     if mode not in IMAGE_TEXT_NAMES:
         return None
@@ -191,7 +190,7 @@ async def add_image_text(topic_id: int, log: Callable[[str], None] = print,
     """[4단계 뒤] 기사 이미지를 글로 바꿔(OCR 또는 VLM) 이미지 청크를 더한다.
     터미널(run.py)은 "준비 완료" 뒤에 돌려서 그동안 질문을 받는다. 끝나면 그 뒤 질문부터 이미지 내용도 검색된다.
     웹(web.py)은 이게 끝나야 질문에 답한다 → note로 시작 안내 문구를 바꿔 넘긴다."""
-    from qupict.indexing import index_topic
+    from qupict.prepare.indexing import index_topic
 
     mode = image_text_mode()
     if mode is None:
@@ -237,18 +236,18 @@ def wait_after_prepare(log: Callable[[str], None] = print, wrote: bool = True) -
 def oldest_searchable_or_none(topic_id: int, period_days: int | None):
     """질문에 쓸 수 있는 기사 중 가장 오래된 발행일 (답변에서 "○○부터 오늘까지" 기간을 밝힐 때).
     조회가 실패해도 질문 답변은 해야 하므로 None을 돌려준다 (그때 답변은 기간 없이 "최신 뉴스를 못 찾았다"고 한다)."""
-    from qupict.retrieval import oldest_searchable_date
+    from qupict.answer.retrieval import oldest_searchable_date
     try:
         return oldest_searchable_date(topic_id, period_days)
     except Exception as e:
-        print(f"  [경고] 기사 기간 조회 실패 ({type(e).__name__}) — 답변에 기간을 표시하지 않습니다")
+        print(f"  [경고] 기사 기간 조회 실패 ({type(e).__name__}). 답변에 기간을 표시하지 않습니다")
         return None
 
 
 def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 100) -> None:
-    from qupict.qa import (NO_HISTORY, answer_period, answer_subject, first_question,
+    from qupict.answer.qa import (NO_HISTORY, answer_period, answer_subject, first_question,
                            generate_answer_from_chunks, history_text)
-    from qupict.retrieval import search_topic
+    from qupict.answer.retrieval import search_topic
 
     prepared = asyncio.run(prepare_topic(selected, period_days, max_articles))
     topic_id = prepared.topic_id
@@ -279,7 +278,7 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
 
 
 # ---------------------------------------------------------------------------
-# 메모리 버전 (DB 없이, 예전 방식)
+# 메모리 버전 (DB 없이)
 # ---------------------------------------------------------------------------
 
 # 질문 답변에 쓸 판정. '보류'도 넣는다: LLM이 확신하지 못한 기사를 버리면 놓치는 정보(Recall)가 생기기 때문
@@ -291,9 +290,9 @@ class NewsSession:
     topic: str
     articles: list[Article]
     store: object  # FAISS
-    # {중복 기사 link: 대표 기사 link} — 웹 화면의 "많이 보도된 기사"(qupict/hot.py)가 센다
+    # {중복 기사 link: 대표 기사 link}: 웹 화면의 "많이 보도된 기사"(qupict/prepare/hot.py)가 센다
     duplicates: dict[str, str] = field(default_factory=dict)
-    # 중복 기사까지 포함한 수집 기사 전체 — "많이 보도된 기사" 한 줄 요약이 묶인 기사들의 본문을 볼 때 쓴다
+    # 중복 기사까지 포함한 수집 기사 전체: "많이 보도된 기사" 한 줄 요약이 묶인 기사들의 본문을 볼 때 쓴다
     pool: list[Article] = field(default_factory=list)
 
 
@@ -301,9 +300,9 @@ async def collect_news(selected: SelectedSense, period_days: int, max_articles: 
                        log: Callable[[str], None] = print) -> NewsSession | None:
     """[메모리 버전] 고른 의미로 뉴스를 수집·필터링하고 FAISS 인메모리 벡터스토어를 만든다.
     log: 진행 상황을 한 줄씩 받을 함수 (기본 = 터미널에 출력. web.py는 화면에 보여 줄 목록에 쌓는다)"""
-    from qupict.collect import build_search_terms, collect_articles
-    from qupict.filtering import filter_articles
-    from qupict.retrieval import build_in_memory_store
+    from qupict.prepare.collect import build_search_terms, collect_articles
+    from qupict.prepare.filtering import filter_articles
+    from qupict.answer.retrieval import build_in_memory_store
 
     timing.reset()
     log(f"[1/4] 검색어 → {build_search_terms(selected)} (최근 {period_days}일)")
@@ -331,8 +330,8 @@ async def collect_news(selected: SelectedSense, period_days: int, max_articles: 
 
 
 def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int = 100) -> None:
-    from qupict.qa import answer_period, answer_subject, first_question, generate_answer, oldest_date
-    from qupict.retrieval import retrieve_relevant_articles
+    from qupict.answer.qa import answer_period, answer_subject, first_question, generate_answer, oldest_date
+    from qupict.answer.retrieval import retrieve_relevant_articles
 
     session = asyncio.run(collect_news(selected, period_days, max_articles))
     if session is None:
@@ -347,16 +346,16 @@ def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int 
     run_qa_loop(session.topic, answer, first_question=first_question(selected.query))
 
 
-def cmd_ask(words: list[str], memory: bool, max_articles: int = 100) -> None:
+def cmd_ask(words: list[str], max_articles: int = 100) -> None:
     validate_settings()
     period_days = int(words.pop()) if words and words[-1].isdigit() else None
     topic = " ".join(words) if words else read_line("검색어를 입력하세요: ")
     if period_days is None:
         period_days = read_period_days()
-    if not memory and not settings.has_db:
+    memory = not settings.has_db                 # 메모리 버전은 DB 설정이 없을 때만 쓴다
+    if memory:
         print("FIRESTORE_PROJECT가 없어 DB 없이(메모리 버전으로) 실행합니다.")
-        memory = True
-    from qupict.collect import warm_up_parser
+    from qupict.prepare.collect import warm_up_parser
     warm_up_parser()        # 크롤링 해석용 프로세스(약 2초)를 의미를 고르는 동안 미리 띄워 둔다
     selected = _choose_sense(topic)
     if memory:
@@ -372,7 +371,6 @@ def cmd_ask(words: list[str], memory: bool, max_articles: int = 100) -> None:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python run.py", description="QuPicT 서비스: 검색어로 뉴스를 모으고 질문하기")
     p.add_argument("words", nargs="*", help="검색어 [기간(일)]")
-    p.add_argument("--memory", action="store_true", help="DB 없이 메모리에서 (예전 방식)")
     p.add_argument("--max", type=int, default=100, dest="max_articles", help="수집할 최대 기사 수 (기본 100)")
     p.add_argument("--timing", action="store_true", help="단계별 걸린 시간을 표로 보여 주기 (속도 측정용)")
     return p
@@ -389,7 +387,7 @@ def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
     if args.timing:
         timing.enable()
-    cmd_ask(list(args.words), args.memory, args.max_articles)
+    cmd_ask(list(args.words), args.max_articles)
 
 
 if __name__ == "__main__":

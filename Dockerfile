@@ -1,4 +1,4 @@
-# QuPicT 웹 서비스 — Google Cloud Run 배포용 이미지
+# QuPicT 웹 서비스: Google Cloud Run 배포용 이미지
 #
 # Cloud Run이 GitHub main 브랜치에 push될 때마다 이 파일로 이미지를 만들어 다시 배포한다.
 # 로컬에서 시험:  docker build -t qupict .  →  docker run --env-file .env -p 8080:8080 qupict

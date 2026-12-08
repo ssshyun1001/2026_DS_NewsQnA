@@ -1,5 +1,8 @@
 # QuPicT 파일 구성 (실험 전까지)
 
+> **12-07**: 폴더 구조의 `qupict/` · `evaluation/` 부분만 지금 기준으로 고쳤습니다. 나머지(웹 · 이슈 브리핑 · OCR 파일, "DB 담당에게"의 PostgreSQL 설명 등)는
+> 예전 내용입니다. 이 문서를 지울지 고칠지는 [DISCUSSION.md](DISCUSSION.md) B-2에서 정합니다.
+
 범위: 0단계 의미 선택 → 1단계 수집 → 2·3단계 필터링 → 4단계 DB·임베딩 → 5단계 답변.
 웹사이트와 실험은 나중에 추가합니다.
 
@@ -13,35 +16,44 @@
 ├── .gitignore
 ├── run.py                실행: python run.py <단계>
 │
-├── qupict/               파이프라인 코드: 단계 하나 = 파일 하나
-│   ├── config.py         설정값
-│   ├── schemas.py        기사·의미 등 데이터 형태
-│   ├── llm.py            OpenAI 채팅·임베딩 연결
-│   ├── db.py             DB 연결, 저장·조회
-│   ├── sense.py          [0단계] 검색어 → 의미 후보 TOP3 + 연관어
-│   ├── collect.py        [1단계] 네이버 API 수집 + 본문·이미지 크롤링
-│   ├── filtering.py      [2·3단계] 중복 제거 → 규칙 필터 → LLM 검증(관련/무관/보류)
-│   ├── indexing.py       [4단계] 이미지 설명 → 청크 → 임베딩
-│   ├── retrieval.py      [5단계] 하이브리드 검색 (조건 + 벡터 검색 + BM25, RRF). HyDE · Multi-Query는 실험용
-│   ├── bm25.py           [5단계] 하이브리드의 키워드(BM25) 검색 · RRF 합치기
-│   └── qa.py             [5단계] 근거 기반 답변 + 출처
+├── qupict/               파이프라인 코드: 역할별 폴더, 단계 하나 = 파일 하나
+│   ├── core/
+│   │   ├── config.py         설정값
+│   │   ├── schemas.py        기사·의미 등 데이터 형태
+│   │   ├── llm.py            OpenAI 채팅·임베딩 연결
+│   │   └── db.py             DB 연결, 저장·조회
+│   ├── prepare/
+│   │   ├── sense.py          [0단계] 검색어 → 의미 후보 TOP3 + 연관어
+│   │   ├── collect.py        [1단계] 네이버 API 수집 + 본문·이미지 크롤링
+│   │   ├── filtering.py      [2·3단계] 중복 제거 → 규칙 필터 → LLM 검증(관련/무관/보류)
+│   │   ├── indexing.py       [4단계] 이미지 설명 → 청크 → 임베딩
+│   │   ├── ocr.py            [4단계] 이미지 속 글자 읽기 (EasyOCR)
+│   │   └── hot.py            이슈 브리핑 (많이 보도된 기사 Top 5)
+│   ├── answer/
+│   │   ├── retrieval.py      [5단계] 하이브리드 검색 (조건 + 벡터 검색 + BM25, RRF). HyDE · Multi-Query는 실험용
+│   │   ├── bm25.py           [5단계] 하이브리드의 키워드(BM25) 검색 · RRF 합치기
+│   │   └── qa.py             [5단계] 근거 기반 답변 + 출처
+│   ├── utils/                concurrency.py · timing.py · cli.py
+│   └── pipeline.py           admin 일괄 처리
 │
-├── evalset/              정답 JSON 평가셋 (DB 사용 안함)
-│   ├── build_labeled_set.py  라벨링 → labeled_set_N.json (검색어 단위로 나눔)
-│   ├── exp_a_filtering.py    실험 A: 필터링 방법 비교 (labeled_set_*.json 기준, 결과 evalset/results/)
-│
-├── experiments/          [7단계] 실험 (python evaluate.py exp-b / make-qa / sim)
-│   ├── exp_b_retrieval.py  실험 B: 검색 방식 비교
-│   ├── qa_set.py / .yaml   실험 B 질문 세트
-│   ├── similarity.py       유사도 확인 (기준값 없이 청크 유사도 보기)
-│   └── common.py           지표 계산, 결과 저장
+├── evaluation/           [7단계] 실험 · 평가 (python evaluate.py exp-a / exp-b / make-qa / sim)
+│   ├── filtering/            실험 A: 필터링 (정답 JSON 평가셋, DB 사용 안함)
+│   │   ├── build_labeled_set.py  라벨링 → labeled_set_N.json (검색어 단위로 나눔)
+│   │   ├── exp_a_filtering.py    필터링 방법 비교 (labeled_set_*.json 기준, 결과 results/)
+│   │   └── check_dedup.py        중복 제거 확인
+│   ├── retrieval/            실험 B: 검색
+│   │   ├── exp_b_*.py            검색 방식 비교 (벡터 · HyDE · Multi-Query · Reranker · Hybrid · 이미지 질문)
+│   │   ├── qa_set.py / .csv      질문 세트
+│   │   └── similarity.py         유사도 확인 (기준값 없이 청크 유사도 보기)
+│   ├── common.py             지표 계산, 결과 저장
+│   └── benchmark.py          단계별 속도 측정
 │
 └── tests/                오프라인 테스트 (python tests/run_offline.py, 크레딧 0)
 ```
 
 | 파일 | 하는 일 | 실행 | 같은 일을 하는 run.py 명령 |
 | --- | --- | --- | --- |
-| `evalset/build_labeled_set.py` | 검색어 반복 입력(q=종료) → LLM 의미 고르기 → 수집 → 중복 제거 → 최신 대표 기사 150건에 1 관련 / 2 무관 라벨 → `evalset/labeled_set_N.json`에 검색어 단위로 나눠 누적 | `python evalset/build_labeled_set.py` | `run.py label` (DB에 저장) |
+| `evaluation/filtering/build_labeled_set.py` | 검색어 반복 입력(q=종료) → LLM 의미 고르기 → 수집 → 중복 제거 → 최신 대표 기사 150건에 1 관련 / 2 무관 라벨 → `evaluation/filtering/labeled_set_N.json`에 검색어 단위로 나눠 누적 | `python evaluation/filtering/build_labeled_set.py` | `run.py label` (DB에 저장) |
 
 - 예전 "검증 키워드" 자리는 **고른 의미 이름**(예: `방송인 강남`)이 대신합니다.
 
@@ -65,15 +77,15 @@ python run.py ask 서울여대  # 5단계 (질문하기)
 | 새 파일 | 기존 파일 |
 | --- | --- |
 | `run.py` | `main.py` |
-| `qupict/config.py` | `config.py` |
-| `qupict/schemas.py` | `app/schemas.py` |
-| `qupict/llm.py` | `app/embeddings.py` |
-| `qupict/sense.py` | `app/query_understanding.py` |
-| `qupict/collect.py` | `app/news_search.py` + `app/crawler.py` |
-| `qupict/filtering.py` | `app/deduplication.py` + `app/relevance_filter.py` |
-| `qupict/retrieval.py` | `app/vector_store.py` (FAISS는 실험 B 비교용으로 유지, 서비스는 DB 벡터 검색) |
-| `qupict/qa.py` | `app/rag_chain.py` |
-| `qupict/db.py`, `qupict/indexing.py` | 새로 작성 |
+| `qupict/core/config.py` | `config.py` |
+| `qupict/core/schemas.py` | `app/schemas.py` |
+| `qupict/core/llm.py` | `app/embeddings.py` |
+| `qupict/prepare/sense.py` | `app/query_understanding.py` |
+| `qupict/prepare/collect.py` | `app/news_search.py` + `app/crawler.py` |
+| `qupict/prepare/filtering.py` | `app/deduplication.py` + `app/relevance_filter.py` |
+| `qupict/answer/retrieval.py` | `app/vector_store.py` (FAISS는 실험 B 비교용으로 유지, 서비스는 DB 벡터 검색) |
+| `qupict/answer/qa.py` | `app/rag_chain.py` |
+| `qupict/core/db.py`, `qupict/prepare/indexing.py` | 새로 작성 |
 
 ## DB 컬렉션 (Google Cloud Firestore)
 
@@ -85,7 +97,7 @@ python run.py ask 서울여대  # 5단계 (질문하기)
 | `article_topics` | 기사별 판정(관련/무관/보류), 근거 한 줄, 정답 라벨 |
 | `chunks` | 청크 텍스트 + 임베딩 벡터 + 검색 대상 topic · 판정(`search_keys`) |
 
-정해 둔 규칙 (자세한 필드와 저장·조회 함수는 `qupict/db.py`)
+정해 둔 규칙 (자세한 필드와 저장·조회 함수는 `qupict/core/db.py`)
 
 - **기사는 link 기준 한 번만 저장**: 여러 topic에 걸린 기사는 `article_topics`로 연결합니다. 본문·청크·임베딩은 한 번만 만듭니다.
 - **기간은 topic에 저장하지 않음**: 질문한 시각 기준 `[지금 - period_days, 지금]` 안에 **발행된**(`articles.pub_date`) 기사만 씁니다.
@@ -97,7 +109,7 @@ python run.py ask 서울여대  # 5단계 (질문하기)
 
 ## DB 담당에게: 0단계에서 저장할 값
 
-`qupict/sense.py`가 돌려주는 값은 `qupict/schemas.py`의 아래 형태입니다. `.model_dump()`로 dict가 됩니다.
+`qupict/prepare/sense.py`가 돌려주는 값은 `qupict/core/schemas.py`의 아래 형태입니다. `.model_dump()`로 dict가 됩니다.
 
 | 형태 | 필드 | 저장 위치 (제안) |
 | --- | --- | --- |
