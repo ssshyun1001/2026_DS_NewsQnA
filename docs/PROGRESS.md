@@ -20,10 +20,9 @@
 
 ### 남은 일
 
-- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, CLEANUP · STRUCTURE 문서 정리, 버그 담당)
-- [ ] **불필요한 코드 정리**
-  - 지운 것: `old/` · `check_old.py` · `tools/migrate_supabase_to_firestore.py`(11-27), `requirements.txt`의 `pyyaml` · `web.py` 안 쓰는 `when` 변수 · `db.close_pool()` · `ocr.uses_gpu()` · `db.save_image_description` · `db.save_chunks`(12-06), `concurrency.py` 주석 Firestore 기준으로 수정(12-06)
-  - 결과 파일: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제. 나머지는 유지 (`docs/CLEANUP.md` 2번 → 12-07부터 `docs/DISCUSSION.md` B-3에서 상의)
+- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, STRUCTURE 문서 정리, 버그 담당)
+- [ ] **실험 A 판정 근거 CSV**: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`를 지울지 남길지 (12-06에 "팀원과 이야기한 뒤 삭제"로 정함, DISCUSSION B-3).
+  나머지 코드 정리는 끝남 (지운 파일은 11-27, 지운 코드 · 유지한 파일은 12-06 항목)
 - [ ] **GCP 설정**: Artifact Registry 정리 규칙(최근 2개만), $1 예산 알림, Cloud Run에 남은 `DATABASE_URL` · `POSTGRES_PASSWORD` 지우기
 - [ ] **골든셋에서 검색으로 못 맞추는 30문항**: 그대로 둘지 / 빼고 평가할지 / 그 의미 topic을 다시 수집할지. isplus 근거 줄은 CSV 의미 수정
 - [ ] **`서울여자대학교` 수집**: 골든셋 31문항이 이 검색어
@@ -33,6 +32,12 @@
 
 ---
 
+## 2026-12-08: 코드 정리 목록(`docs/CLEANUP.md`) 삭제
+
+- 할 일이 모두 끝나서 삭제 (DISCUSSION B-1 → 1번). 남은 상의 항목은 판정 근거 CSV 하나로, DISCUSSION B-3에 있음
+- 기록으로 남길 내용은 이 로그로 옮김: 지운 파일과 이유는 11-27 항목, 지운 코드 · 유지한 파일과 이유는 12-06 항목
+- README의 `docs/` 설명, 이 로그의 "남은 일", DISCUSSION B에서 CLEANUP.md를 가리키던 부분 수정
+
 ## 2026-12-07: 코드 검토, qupict · 실험 폴더 · 결과 파일 정리, 팀 상의 목록
 
 - **코드 전체 검토** → 팀이 정할 것과 버그를 [DISCUSSION.md](DISCUSSION.md)에 정리
@@ -40,7 +45,7 @@
   - OCR 측정 (로컬 PC, CPU만): Kiwi + EasyOCR 최고 메모리 약 1.75GB, 이미지 1장 CPU 스레드 1개 26~28초 · 12개 7~9초.
     대부분 글자 위치 찾기(detect) 단계. 배포 사양(2GiB · CPU 1개)에서는 켜기 어려움 → 방식 결정은 DISCUSSION A-1
   - 버그(DISCUSSION C): LLM 판정 무한 재시도(`filtering.llm_verify`), 괄호 없는 "기사 N"도 인용으로 셈(`qa._CITE_RE`), 서버 메모리 캐시가 계속 늘어남
-- **CLEANUP.md 확인**: 상의 항목(`20261112_expA_llm_verdict_reasons.csv`)을 빼면 할 일 모두 끝남. 마지막 체크리스트(README · PROGRESS 테스트 수 · 폴더 구조)도 실제로는 끝나 있어서 체크함
+- **CLEANUP.md 확인**: 상의 항목(`20261112_expA_llm_verdict_reasons.csv`)을 빼면 할 일 모두 끝남. 마지막 체크리스트(README · PROGRESS 테스트 수 · 폴더 구조)도 실제로는 끝나 있어서 체크함 (12-08에 CLEANUP.md 삭제)
 - **실험 폴더 재구성**: `evalset/` · `experiments/` → `evaluation/` 하나로
   - 예전 구분은 대체로 필터링 / 검색이었지만 `check_dedup.py`(중복 제거 = 필터링 단계)가 `experiments/`에 있었고,
     `common.py`는 두 실험이 같이 쓰고, `benchmark.py`는 전체 단계 속도를 잼
@@ -125,14 +130,26 @@
 | 11-16 | `web.py` 같은 topic 준비 대기 | 3명이 동시에 같은 대상을 준비할 때 각자 다시 수집하면 25 · 38 · 40초 → 먼저 시작한 준비를 기다림 |
 | 11-16 | `web.py` Top 5 | 3명 동시 Top 5 요약 약 12초 → 별도 스레드로 |
 
-## 2026-12-06: 코드 정리 (`docs/CLEANUP.md` 2~4번)
+## 2026-12-06: 코드 정리 (`72d32cd`, `a54698c`)
+
+11-27에 만든 정리 목록(CLEANUP.md, 12-08 삭제)의 코드 정리 · 유지 결정. 서비스 코드(`qupict/`, `web.py`, `run.py`, `admin.py`, `web/`)에는 지울 파일이 없었고, 지운 것은 파일 안의 안 쓰는 코드뿐
 
 - **지운 코드**: `web.py`의 안 쓰는 `when` 변수, `db.close_pool()`, `ocr.uses_gpu()`, 테스트만 쓰던 `db.save_image_description` · `db.save_chunks`(테스트는 `save_image_descriptions` · `save_chunks_many`로 바꿈), `requirements.txt`의 `pyyaml`
 - **화면 상태 줄**: DB 기사로 먼저 답할 때 `DB에 저장된 기사 N건으로 먼저 답합니다.` → `11월 16일까지 수집한 기사로 먼저 답합니다.` (`/api/jobs` 응답에 `db_collected` 추가)
 - **메모리 모드**: DB 설정(`FIRESTORE_PROJECT`)이 없을 때만 씀. `run.py --memory`와 웹 `memory` 요청 삭제. 검색에 LLM을 쓰지 않게 `retrieve_relevant_articles`의 HyDE · Multi-Query 기본값을 끔 (서비스 DB 모드는 그대로 Hybrid)
 - **`evaluation/benchmark.py`**: Firestore 기준으로 설명 · DB 왕복 단계 수정, 질문은 `qa_set.csv`, 예전 코드 호환 부분 삭제
 - **`concurrency.py`**: 맨 위 주석을 Firestore 기준으로. `DB_PARALLEL = 4`는 다시 재지 않고 그대로 둠
-- **유지하기로 한 것**: `exp_b_hyde_hybrid.py`(실험 당시 코드 그대로), `llm_cache.json`, 실험 B 결과 파일. `20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제
+- **유지하기로 한 것**
+
+| 파일 | 이유 |
+| --- | --- |
+| `evaluation/retrieval/exp_b_hyde_hybrid.py` | 최종 검색 방식(Hybrid)을 정한 실험. BM25를 직접 구현(`BM25Index` · `tokens` · `fuse`)해서 `qupict/answer/bm25.py`와 겹치지만 실험 당시 코드 그대로 둠. `exp_b_image.py`도 이 파일을 씀 |
+| `evaluation/filtering/results/llm_cache.json` | 실험 A를 다시 돌릴 때 LLM 비용을 0으로 만드는 캐시 |
+| `evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_multiquery` · `…_base_hyde_reranker` | 이 로그의 실험 B 표 · README Reranker 수치의 출처 |
+| `evaluation/benchmark.py` | 11-10 속도 측정 도구 (Firestore 기준으로 고쳐서 유지) |
+| `evaluation/filtering/check_dedup.py` | 중복 제거 확인용 단독 도구 |
+
+  - `20261112_expA_llm_verdict_reasons.csv`(실험 A 사람 라벨 · 모델 판정 · 판정 근거 279행, 읽는 코드 · 만든 스크립트 없음)는 팀원과 이야기한 뒤 삭제 → DISCUSSION B-3
 - **기타**: `.dockerignore`에 `venv/`, 코드 · 문서의 이모지와 `—` 줄표 정리
 - 확인: `python tests/run_offline.py` 18묶음 통과
 
@@ -145,6 +162,16 @@
     - Reranker 값은 `evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_reranker`의 `multi`(→ Reranker) · `both`(→ HyDE + Reranker). 근거: "rerank 결과 지표만 업로드" 커밋이고, 당시 stash의 reranker 코드가 Multi-Query 자리에 rerank를 넣는 구조, multi 시간 2.37초가 실제 Multi-Query(7.3초)와 다름
   - 수치 정리: Precision 0.412 → 0.585 = **+17.3%p**, F1 0.584 → 0.718 = **+13.4%p**, Recall 1.0 → 0.929 = −7.1%p, 다양한 형태 질문 Recall@5 0.299 → 0.621(+32.2%p) · MRR 0.279 → 0.502
 - **`.env.example`**: `OPENAI_CHAT_MODEL` `claude-haiku-5-5` → `gemini-3.5-flash-lite` (실제 서비스 모델과 맞춤)
+- **안 쓰는 파일 삭제** (`a068eed`에서 목록 작성, `ef72469`에서 삭제): git에 올라간 모든 파일에서 import · 파일 이름 참조를 검색해 찾음
+
+| 파일 | 이유 |
+| --- | --- |
+| `old/` 4개 (`_common.py`, `debug_similarity.py`, `eval_filter.py`, `eval_retrieval.py`) | 어디서도 import하지 않음. 기능은 실험 폴더로 옮겨졌고, "여기서 옮겼다" 주석과 STRUCTURE.md 설명만 남아 있어서 같이 정리 |
+| `tests/offline/check_old.py` | `old/`만 시험함 → 오프라인 테스트 19 → 18묶음 |
+| `tools/migrate_supabase_to_firestore.py` | Supabase → Firestore 이전용 일회성 도구. 이전은 끝났고 `psycopg`가 requirements에 없어 실행도 안 됨 (`.dockerignore`의 `tools/` 줄도 삭제) |
+| `qa_set_hyde_hybrid.csv` | `qa_set.csv`와 내용이 완전히 같음 (BOM · 줄바꿈만 다름) → `exp_b_hyde_hybrid.py`가 `qa_set.csv`를 읽도록 |
+| `exp_a_filtering_20261111_0009.csv/json` | 검색어 3개만 라벨링했을 때의 중간 결과. 최종 결과는 `20261113_expA_filtering_6methods` |
+
 - **PROGRESS.md**: 팀 공유용 안내 문서 → 날짜별 개발 로그로 재구성 (이 문서)
 - PROGRESS ↔ git 대조: 11-19~27 커밋 내용 · 날짜와 문서 기록이 일치함을 확인
 

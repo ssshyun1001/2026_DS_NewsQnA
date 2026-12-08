@@ -190,7 +190,7 @@ python web.py                                       # http://127.0.0.1:8000
 │   ├── retrieval/     실험 B: 검색 (골든셋 · 유사도 확인)
 │   └── common.py · benchmark.py   공통 지표 · 속도 측정
 ├── tests/             오프라인 테스트
-└── docs/              개발 로그(PROGRESS.md) · 구조 설명(STRUCTURE.md) · 팀 상의 목록(DISCUSSION.md) · 코드 정리 목록(CLEANUP.md)
+└── docs/              개발 로그(PROGRESS.md) · 구조 설명(STRUCTURE.md) · 팀 상의 목록(DISCUSSION.md)
 ```
 
 <details>
