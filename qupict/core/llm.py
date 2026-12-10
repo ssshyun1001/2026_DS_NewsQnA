@@ -34,7 +34,7 @@ _embeddings_lock = threading.Lock()
 
 # 서버 전체(모든 사용자 · 모든 작업)에서 동시에 보내는 LLM · 임베딩 요청 수 상한.
 # 작업 하나의 LLM 판정은 filtering.LLM_CONCURRENCY(8)개까지 동시에 보내므로, 그보다 넉넉하게 잡아
-# 사용자 한 명일 때는 느려지지 않게 했다. 여러 명이면 넘는 요청은 차례를 기다린다.
+# 사용자 한 명일 때는 느려지지 않게 한다. 여러 명이면 넘는 요청은 차례를 기다린다.
 LLM_GLOBAL_CONCURRENCY = 12
 _llm_slots = threading.BoundedSemaphore(LLM_GLOBAL_CONCURRENCY)
 
@@ -55,7 +55,6 @@ async def llm_slot():
 EMBED_BATCH_SIZE = 100
 
 # 요청이 실패하거나 제한 시간(config.py의 llm_timeout_seconds · embed_timeout_seconds)을 넘으면 다시 보내는 횟수.
-# 라이브러리 기본값과 같은 2번 (처음 1번 + 재시도 2번 = 최대 3번). 제한 시간이 생겨서 값을 드러내 적었다.
 # 가장 오래 기다리는 경우: 제한 시간 × 3 + 재시도 사이 쉬는 시간(합 약 1.5초).
 MAX_RETRIES = 2
 
@@ -85,7 +84,7 @@ def get_structured_model(schema, temperature: float = 0):
     return get_chat_model(temperature).with_structured_output(schema, method="json_schema")
 
 
-# json_schema 방식으로 부를 때마다 langchain이 찍는 경고 (스트리밍을 쓰지 않으므로 상관없음)
+# json_schema 방식으로 부를 때마다 langchain이 찍는 경고는 숨긴다
 warnings.filterwarnings("ignore", message="Streaming with Pydantic response_format not yet supported")
 
 

@@ -1,26 +1,5 @@
 """
-기사 이미지 속 글자 읽기 (OCR): VLM 대신 쓰는 이미지 → 글자 변환
-
-  read_image_text(data)    이미지 파일(bytes) → 이미지 속 글자
-                           (글자가 없거나 너무 짧으면 "", Vision API 요청이 실패하면 None → 다음 실행 때 다시 읽음)
-  ocr_text_chunk(...)      이미지 청크에 넣을 글
-  is_available()           고른 OCR 엔진의 라이브러리가 설치되어 있는지
-  model_name()             DB(기사 문서 images.{이미지}.described_model)에 남길 이름
-  concurrency()            동시에 읽을 이미지 수
-
-OCR 엔진 (OCR_ENGINE, qupict/core/config.py)
-  - "easyocr" (기본): 이 PC에서 직접 읽는다. 비용 0. GPU(CUDA)가 있으면 1장 0.2~0.5초,
-    CPU만이면 1장 7~28초(12-07 측정)이고 메모리를 약 1.7GB 쓴다 → 배포 서버(2GiB · CPU 1개)에는 맞지 않음.
-    모델(한국어 + 영어, 약 100MB)은 처음 쓸 때 ~/.EasyOCR 폴더에 한 번 내려받는다.
-  - "vision": Google Cloud Vision API(글자 인식)로 읽는다. 서버 메모리 · CPU를 거의 안 쓰고 여러 장을 동시에 보낸다.
-    월 1,000장 무료, 그 뒤 유료. 인증은 Firestore와 같다 (Cloud Run은 서비스 계정, 로컬은 gcloud 로그인).
-    GCP 콘솔에서 Cloud Vision API를 켜 두어야 한다.
-
-VLM과 다른 점
-  - 장면을 설명하지 않는다 (인물·현장 사진은 글자가 없어서 결과 없음).
-  - 대신 인포그래픽·표·그래프·자막의 숫자와 문구를 그대로 읽는다. LLM 비용이 없다.
-
-서비스는 "준비 완료" 뒤 백그라운드에서 돌린다 (indexing.index_topic(ocr_images=True), run.add_image_text).
+EasyOCR 또는 Google Cloud Vision으로 기사 이미지의 글자를 읽어 검색에 사용할 텍스트를 만든다.
 """
 from __future__ import annotations
 
@@ -44,7 +23,7 @@ VISION_TIMEOUT_SECONDS = 20.0       # Vision API 요청 하나를 기다리는 �
 VISION_MAX_BYTES = 4 * 1024 * 1024  # 이보다 큰 이미지 파일은 줄여서 보낸다 (요청 크기 · 전송 시간)
 
 _reader = None
-_reader_lock = threading.Lock()     # 모델 불러오기는 한 번만
+_reader_lock = threading.Lock()     # 모델은 한 번만 불러온다
 _run_lock = threading.Lock()        # 한 번에 이미지 하나씩 (같은 모델을 여러 스레드가 동시에 쓰지 않게)
 _vision_client = None
 _vision_lock = threading.Lock()
@@ -111,7 +90,7 @@ def clean_ocr_result(results: list) -> str:
         pieces.append((top, left, text))
     if not pieces:
         return ""
-    # 줄 단위로 묶기: 위쪽 좌표가 비슷하면(글자 높이의 절반 이내) 같은 줄로 보고 왼쪽부터
+    # 줄 단위로 묶는다: 위쪽 좌표가 비슷하면(글자 높이의 절반 이내) 같은 줄로 보고 왼쪽부터 잇는다
     pieces.sort()
     lines: list[list[tuple[float, float, str]]] = []
     for top, left, text in pieces:
@@ -123,7 +102,7 @@ def clean_ocr_result(results: list) -> str:
     return _finish(joined)
 
 
-MAX_OCR_SIDE = 1600                 # 이보다 큰 이미지는 줄여서 읽는다 (속도·GPU 메모리. 기사 글자는 충분히 읽힘)
+MAX_OCR_SIDE = 1600                 # 이보다 큰 이미지는 줄여서 읽는다 (속도 · GPU 메모리 때문, 기사 글자는 충분히 읽힌다)
 
 
 def _to_image(data: bytes):
@@ -147,7 +126,7 @@ def _to_image(data: bytes):
 
 
 def _to_array(data: bytes):
-    """이미지 파일 → RGB 배열. EasyOCR에 파일을 그대로 넘기면 OpenCV가 일부 형식(투명 PNG 등)을 못 다뤄 실패했다."""
+    """이미지 파일 → RGB 배열. EasyOCR에 파일을 그대로 넘기면 OpenCV가 일부 형식(투명 PNG 등)을 못 다뤄 실패한다."""
     import numpy as np
     return np.asarray(_to_image(data))
 

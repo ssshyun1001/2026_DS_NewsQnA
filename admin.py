@@ -1,11 +1,8 @@
 """
-QuPicT 서비스 DB 관리 실행 파일: 서비스 DB를 미리 채우고 상태를 보는 명령
+QuPicT 서비스 DB 관리
 
-왜 필요한가
-    python run.py 강남 30 은 질문할 때 수집 → 필터 → 인덱싱을 그 자리에서 해서 몇 분씩 걸린다.
-    대상을 미리 수집·판정·인덱싱해 서비스 DB에 쌓아 두면 바로 질문할 수 있다.
-    대상 = DB에 저장된 topic(검색어 × 고른 의미). 새 대상은 collect로 추가한다.
-    의미·별칭·연관어는 LLM이 만든 의미 후보만 쓴다.
+질문에 쓸 기사를 미리 수집·판정·인덱싱한다.
+대상(topic)은 검색어와 선택한 의미의 조합이다.
 
     python admin.py collect 강남 [--days 30] [--max 300]  새 대상 추가: LLM 의미 후보에서 고르기 → 수집 → 중복 제거
     python admin.py collect-all [--days 30] [--max 300]   저장된 대상 모두 다시 수집 (새 기사만 크롤링) → 중복 제거
@@ -14,8 +11,8 @@ QuPicT 서비스 DB 관리 실행 파일: 서비스 DB를 미리 채우고 상�
     python admin.py status                                topic별 진행 현황
     python admin.py init-db                               DB 검색 인덱스 만들기 (Firestore, 처음 한 번)
 
-    *-all 명령은 --target 강남 처럼 검색어 하나만 할 수도 있다.
-    모든 일괄 명령은 "아직 안 한 것만" 처리하므로 여러 번 실행해도 안전하고 비용이 다시 들지 않는다.
+    *-all 명령은 --target으로 검색어를 제한할 수 있다.
+    --redo는 기존 기사를 다시 판정한다. 사람이 붙인 정답 라벨은 유지한다.
 
 다른 용도의 실행 파일
     python run.py ...         서비스: 검색어로 질문하기
@@ -36,7 +33,7 @@ DEFAULT_PERIOD_DAYS = 30
 
 
 def _for_each_target(query: str | None, title: str, step) -> None:
-    """DB에 저장된 topic마다 step(record)을 실행하고 결과 요약을 출력한다. 하나가 실패해도 나머지는 계속한다."""
+    """한 대상이 실패해도 나머지는 계속 처리하고 마지막에 실패 목록을 출력한다."""
     from qupict.pipeline import stored_topics, topic_label
 
     records = stored_topics(query)
@@ -61,7 +58,6 @@ def _collect_title(days: int, max_articles: int) -> str:
 
 
 def cmd_collect(query: str, days: int, max_articles: int | None = None) -> None:
-    """새 대상 추가: LLM 의미 후보에서 고르고 topic으로 저장한 뒤 수집 → 중복 제거."""
     from qupict.prepare.collect import build_search_terms
     from qupict.pipeline import COLLECT_MAX_PER_TARGET, choose_topic, collect_target
     validate_settings()
@@ -124,6 +120,7 @@ def _parser() -> argparse.ArgumentParser:
 
     def add_collect_options(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--days", type=int, default=DEFAULT_PERIOD_DAYS, help="최근 며칠 (기본 30)")
+        # --max를 생략하면 수집 함수에서 공통 기본값을 적용한다.
         parser.add_argument("--max", type=int, default=None, dest="max_articles",
                             help="대상당 최대 기사 수 (기본 300: 중복을 빼고 대표 기사 150건이 남게)")
 

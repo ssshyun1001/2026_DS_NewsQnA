@@ -1,40 +1,8 @@
 """
-[0단계] 검색어 의미 선택
+[0단계] 검색어가 가리키는 대상을 정한다.
 
-검색어가 같아도 사용자가 원하는 대상은 다를 수 있다. ("애플" → 기업 Apple / 과일 사과)
-이 모듈은 검색어 하나를 받아 LLM이 의미 후보를 만들고, 사용자가 그중 하나를 고르게 한다.
-고른 의미(SelectedSense)가 이후 수집·필터링·검색의 기준이 된다.
-
-흐름:
-  load_sense_candidates("애플")           ← DB에 있으면 DB 것, 없으면 LLM으로 만들어 DB에 저장
-      → SenseCandidates: LLM 후보(자주 쓰이는 순 최대 3개) + 예전에 "기타"로 직접 입력해 저장된 의미
-         (많이 고른 순으로 정렬. 직접 입력 의미는 최대 MAX_SAVED_CUSTOM개)
-      (generate_sense_candidates = DB 없이 LLM만 부르는 함수)
-  후보가 2개 이상  → 사용자가 하나 선택       → select_sense(...)
-  후보가 1개       → 자동 선택               → select_sense(..., 0)
-  후보가 0개 / "기타" → 사용자가 직접 설명 입력 → select_described_sense(...) (이름은 설명 그대로, 기준은 설명)
-  고른 뒤          → remember_selection(...)  → 고른 횟수 +1, 새 직접 입력 의미는 DB에 저장 → 다음부터 후보로 나온다
-  DB에 저장된 topic 다시 처리 → 의미 이름으로 후보 찾기 → select_sense_by_name(...)
-
-후보가 쌓이는 방식 (저장 위치 = DB query_senses):
-  - 처음 보는 검색어: LLM이 후보를 만들어 저장 (이후 LLM 안 부름)
-  - "기타"로 새 설명이 들어오면: LLM이 정리한 의미를 저장 → 다음 사용자에게는 후보로 바로 보인다
-  - 같은 설명을 다시 입력하거나 저장된 직접 입력 후보를 고르면 LLM을 부르지 않는다
-  - 많이 고른 의미일수록 위에 보인다 (use_count)
-
-의미·별칭·연관어는 LLM이 만든 후보만 쓴다 (사람이 적은 값으로 덮어쓰지 않는다).
-
-팀에서 정한 규칙:
-  - 후보는 자주 쓰이는 순 TOP3, 나머지는 "기타(직접 입력)"로 처리
-  - 브랜드·기업은 그 제품·서비스까지 하나의 의미로 묶는다 (애플 = 기업 Apple, 아이폰 포함)
-  - LLM이 모르는 신조어·고유명사는 직접 입력으로 처리
-  - 의미는 하나만 고른다 (단수 선택)
-
-일관성: temperature=0이어도 LLM 결과는 실행마다 조금씩 달라진다.
-그래서 처음 만든 후보를 DB(query_senses)에 저장하고 이후에는 그것만 쓴다 (load_sense_candidates).
-
-직접 실행해 보기:
-    python -m qupict.prepare.sense 애플          # 검색어 하나, 터미널에서 직접 선택
+같은 검색어에 일관된 후보를 보여 주기 위해 DB에 저장한 의미 후보를 재사용한다.
+사용자는 후보를 고르거나 대상을 직접 설명할 수 있다. 이렇게 정한 의미를 기사 수집·필터링·검색에 사용한다.
 """
 from __future__ import annotations
 
@@ -115,10 +83,9 @@ def _clean_sense(sense: Sense, query: str) -> Sense:
     """LLM 결과 정리.
 
     - 공백·중복 제거
-    - 검색어 원문은 별칭·연관어에서 뺀다 (배제어가 되면 모든 기사가 걸러짐)
-    - 한자가 섞인 단어는 뺀다 (예: "出荷")
+    - 검색어 원문은 별칭·연관어에서 뺀다 (배제어가 되면 모든 기사가 걸러진다)
+    - 한자가 섞인 단어는 뺀다
     - 검색어 안에 들어 있는 단어는 연관어에서 뺀다
-      (예: 서울여대의 "여대" → 성신여대 기사까지 연관어 점수를 받게 됨)
     """
     q = query.strip()
     aliases = [a for a in unique_terms(sense.aliases) if a != q and not _has_hanja(a)]
@@ -154,9 +121,7 @@ def _drop_shared_terms(senses: list[Sense]) -> list[Sense]:
 
 def generate_sense_candidates(query: str) -> SenseCandidates:
     """검색어 → 의미 후보 (자주 쓰이는 순, 최대 3개).
-
-    LLM 호출이 실패하거나 후보를 못 만들면 빈 목록을 돌려준다.
-    빈 목록이면 호출하는 쪽에서 "직접 입력"으로 넘어가면 된다.
+    LLM 호출이 실패하거나 후보를 못 만들면 빈 목록을 돌려준다 (호출하는 쪽은 "직접 입력"으로 넘어간다).
     """
     query = query.strip()
     try:
@@ -190,17 +155,8 @@ def generate_sense_candidates(query: str) -> SenseCandidates:
 
 def load_sense_candidates(query: str) -> tuple[SenseCandidates, str]:
     """의미 후보를 가져온다. DB에 있으면 DB 것을, 없으면 LLM으로 만들어 DB에 저장한다.
-
-    왜 필요한가: LLM은 temperature=0이어도 같은 검색어에 연관어를 조금씩 다르게 낸다.
-    그러면 배제어(2단계 규칙 필터 기준)가 실행할 때마다 바뀌어 실험을 재현할 수 없다.
-    처음 만든 후보를 DB(query_senses)에 저장해 두고 계속 쓰면 기준이 고정되고 LLM 비용도 0이 된다.
-    예전에 "기타"로 직접 입력해 저장된 의미도 함께 돌려준다 (많이 고른 순, 최대 MAX_SAVED_CUSTOM개).
-
     돌려주는 값: (후보 목록, 출처). 출처는 "DB", "LLM → DB 저장", "LLM (DB 없음)" 등
-
-      - FIRESTORE_PROJECT가 비어 있으면 DB 없이 LLM만 쓴다 (DB를 안 띄운 팀원도 실행 가능)
       - DB 연결에 실패해도 멈추지 않고 LLM으로 계속한다 (경고만 출력)
-      - LLM이 후보를 하나도 못 만들면 저장하지 않는다 (다음 실행 때 다시 시도하도록)
     """
     query = query.strip()
     if not settings.has_db:
@@ -252,14 +208,14 @@ def _trim_custom(candidates: SenseCandidates) -> SenseCandidates:
 
 
 def remember_selection(candidates: SenseCandidates, selected: SelectedSense) -> None:
-    """고른 의미를 DB에 기록한다: 고른 횟수 +1, 처음 보는 직접 입력 의미는 저장 (→ 다음부터 후보로 나온다).
+    """고른 의미를 DB에 기록한다: 고른 횟수 +1, 처음 보는 직접 입력 의미는 저장한다 (다음부터 후보로 나온다).
     DB가 없거나 실패해도 멈추지 않는다 (경고만 출력)."""
     if not settings.has_db:
         return
     from qupict.core import db
 
     includes: list[str] = []
-    if selected.sense.is_custom:   # '다른 의미'로 두지 않은 LLM 후보 = 포함 후보 (다음에 고를 때 그대로 재현)
+    if selected.sense.is_custom:   # '다른 의미'로 두지 않은 LLM 후보 = 포함 후보 (다음에 고를 때 그대로 재현한다)
         others = {o.name for o in selected.other_senses}
         includes = [s.name for s in candidates.senses if not s.is_custom and s.name not in others]
     try:
@@ -289,7 +245,7 @@ _CUSTOM_SYSTEM_PROMPT = """\
 
 # 직접 입력한 의미의 이름 = 사용자가 쓴 설명 그대로 (이 길이까지).
 # LLM이 줄인 이름을 쓰면 "서울 소재 여자대학교"가 "서울여자대학교"가 되어 LLM 후보와 같은 topic(검색어, 의미 이름)으로
-# 합쳐지고, 그 topic의 수집 · 판정과 기준을 덮어쓴다. 이름이 같아지는 건 사용자가 후보 이름을 그대로 입력했을 때뿐이다.
+# 합쳐지고 그 topic의 수집 · 판정 기준을 덮어쓴다 (이름이 같아지는 건 사용자가 후보 이름을 그대로 입력했을 때뿐이다).
 CUSTOM_NAME_MAX_CHARS = 30
 
 
@@ -320,7 +276,7 @@ def _custom_name(description: str) -> str:
 def describe_custom_sense(query: str, description: str,
                           candidates: list[Sense] = ()) -> tuple[Sense, list[str]]:
     """사용자가 직접 입력한 설명 → (Sense, 그 대상에 포함되는 LLM 후보 이름들).
-    candidates: 이 검색어의 LLM 의미 후보. 찾는 대상에 포함되는 후보는 '다른 의미'로 두지 않는다 (select_described_sense).
+    candidates: 이 검색어의 LLM 의미 후보. 찾는 대상에 포함되는 후보는 '다른 의미'로 두지 않는다.
     LLM이 실패해도 사용자 설명을 그대로 의미로 쓴다."""
     query, description = query.strip(), description.strip()
     listing = "\n".join(f"- {s.name}: {s.definition}" for s in candidates) or "- (없음)"
@@ -348,7 +304,7 @@ def describe_custom_sense(query: str, description: str,
 
 
 def build_custom_sense(query: str, description: str) -> Sense:
-    """사용자가 직접 입력한 설명 → Sense (LLM 후보와 견주지 않는 예전 방식. 새 코드는 select_described_sense)."""
+    """사용자가 직접 입력한 설명 → Sense (LLM 후보와 견주지 않는다)."""
     return describe_custom_sense(query, description)[0]
 
 
@@ -360,14 +316,7 @@ SAME_SENSE_MIN_SHARED_TERMS = 2
 
 
 def _make_selection(query: str, chosen: Sense, others: list[Sense]) -> SelectedSense:
-    """선택 결과를 만든다. 배제어 = 고르지 않은 후보들의 연관어 (고른 의미의 단어와 겹치면 뺌).
-
-    직접 입력한 의미가 사실은 LLM 후보 중 하나와 같은 의미일 수 있다.
-    (예: 직접 입력 "보건용 마스크" ↔ LLM 후보 "방역 마스크") 그 후보를 '다른 의미'로 두면
-    방역·황사 같은 단어가 배제어가 되어 원하는 기사를 오히려 걸러 버린다.
-    그래서 고른 의미와 연관어가 2개 이상 겹치는 후보는 같은 의미로 보고 제외한다.
-    (LLM 후보끼리는 공통 연관어를 미리 지우므로 이 규칙에 걸리지 않는다)
-    """
+    """선택 결과를 만든다. 배제어 = 고르지 않은 후보들의 연관어 (고른 의미의 단어와 겹치면 뺀다)."""
     chosen_terms = set(chosen.related_terms)
     others = [s for s in others
               if len(chosen_terms & set(s.related_terms)) < SAME_SENSE_MIN_SHARED_TERMS]
@@ -399,12 +348,7 @@ def select_custom_sense(candidates: SenseCandidates, custom: Sense,
 
 
 def select_described_sense(candidates: SenseCandidates, description: str) -> SelectedSense:
-    """사용자가 직접 설명한 대상으로 의미를 고른다 ("기타 (직접 입력)"). 웹 · 터미널이 이 함수를 쓴다.
-
-    설명이 LLM 후보의 이름과 같으면(예: "서울여자대학교") 그 후보를 고른 것으로 본다.
-    직접 입력으로 만들면 같은 topic(검색어, 의미 이름)에 직접 입력 값이 덮어써져
-    그 후보 topic의 정의 · 연관어가 바뀌기 때문이다 (topic은 수집 · 판정 · 라벨이 쌓인 공용 데이터).
-    예전에 같은 설명으로 저장된 직접 입력 의미가 있으면 그것을 고른다 (LLM을 다시 부르지 않는다)."""
+    """사용자가 직접 설명한 대상으로 의미를 고른다 ("기타 (직접 입력)"). 웹 · 터미널이 이 함수를 쓴다."""
     wanted = _normalize(description)
     as_custom = _normalize(_custom_name(description))
     for i, s in enumerate(candidates.senses):
@@ -423,8 +367,7 @@ def select_sense_by_name(candidates: SenseCandidates, name: str) -> SelectedSens
     """의미 이름(예: DB topic에 저장된 이름)으로 후보를 찾는다. 못 찾으면 None.
 
     LLM이 붙인 이름이 매번 글자까지 똑같지는 않으므로 (예: "기업 Apple" / "기업Apple"),
-    공백·괄호를 무시하고 비교한다. 정확히 같은 이름 → 별칭 → 이름 일부 포함 순서로 찾는다.
-    None이면 호출하는 쪽에서 build_custom_sense()로 직접 입력 처리하면 된다.
+    공백·괄호를 무시하고 비교한다. 정확히 같은 이름 → 별칭 → 이름 일부 포함 순서로 찾는다. None이면 호출하는 쪽이 처리한다.
     """
     target = _normalize(name)
     if not target:
@@ -448,8 +391,7 @@ def select_sense_by_name(candidates: SenseCandidates, name: str) -> SelectedSens
 # ---------------------------------------------------------------------------
 
 def choose_sense_interactively(candidates: SenseCandidates) -> SelectedSense:
-    """터미널에서 후보를 보여 주고 번호로 고르게 한다. (run.py도 이 함수를 쓴다)
-    고른 의미는 DB에 기록한다 (고른 횟수, 새 직접 입력 의미 저장)."""
+    """터미널에서 후보를 보여 주고 번호로 고르게 한다. 고른 의미는 DB에 기록한다 (고른 횟수, 새 직접 입력 의미 저장)."""
     selected = _choose(candidates)
     remember_selection(candidates, selected)
     return selected

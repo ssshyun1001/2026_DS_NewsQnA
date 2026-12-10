@@ -1,16 +1,3 @@
-/* ===========================================================================
-   QuPicT 뉴스 Q&A: 화면 꾸미기 (web/index.html이 불러 쓴다)
-
-   파일 구성
-     web/index.html   화면의 뼈대 (카드 1~4와 많이 보도된 기사 카드)
-     web/style.css    이 파일. 색 · 글꼴 · 배치
-     web/app.js       버튼을 눌렀을 때 하는 일 (서버 API 호출, 화면 바꾸기)
-
-   서버(web.py)가 이 파일을 /static/style.css 주소로 내보낸다.
-   색은 모두 아래 :root의 변수(--bg 등)로 쓴다 → 색을 바꾸려면 변수만 고치면 된다.
-   =========================================================================== */
-
-
 /* ---------------------------------------------------------------------------
    1. 색 변수: 주요 색은 SWU BLUE, 나머지는 서울여대 색 계열에서 골라 쓴다
       출처: https://www.swu.ac.kr/swu/797/subview.do (UI 색상)
@@ -21,22 +8,21 @@
         SWU GRAY2   Cool Gray 9C    K60           → #666666  흐린 글자
 
       옅은 바탕 · 테두리는 SWU BLUE의 불투명도를 낮춰 만든다: rgba(16, 16, 119, 0.06) = BLUE 6%.
-      → 회색 대신 아주 옅은 남색 기운이 돌아서 화면 전체가 로고 색과 어울린다.
 
       변수는 두 종류
-        --accent       버튼 · 말풍선처럼 "칠하는" 강조색
-        --accent-text  링크 · 순위 숫자처럼 "글자"로 쓰는 강조색
-      밝은 화면에서는 둘 다 SWU BLUE. 어두운 화면에서는 남색 글자가 안 보이므로 --accent-text만 밝은 남색으로 바꾼다.
+        --accent       버튼·말풍선 배경 강조색
+        --accent-text  링크·순위 글자 강조색
+      밝은 화면에서는 둘 다 SWU BLUE. 다크 모드에서는 배경을 어둡게 하고 글자와 강조색을 밝게 조정한다.
    --------------------------------------------------------------------------- */
 
 :root {
-  /* 학교 색 */
+  /* 서울여대 색 계열 */
   --swu-blue: #101077;
   --swu-yellow: #ffb300;
   --swu-purple: #9e1a20;
   --swu-gray2: #666666;
 
-  /* 화면에서 쓰는 이름 (아래 규칙은 모두 이 이름으로 쓴다 → 색을 바꾸려면 여기만 고친다) */
+  /* 화면에서 쓰는 이름 */
   --bg: #f4f5fa;                         /* 페이지 바탕: 아주 옅은 남색 기운의 흰색 */
   --card: #ffffff;                       /* 카드(흰 상자) 바탕 · 입력칸 바탕 */
   --text: #000000;                       /* 기본 글자: 검은색 */
@@ -63,7 +49,7 @@
   accent-color: var(--accent);
 }
 
-/* 컴퓨터가 어두운 화면(다크 모드)이면: 아주 진한 남색 바탕 + 밝은 글자. SWU BLUE는 버튼 · 말풍선에 그대로 쓴다 */
+/* 다크 모드에서는 배경을 어둡게 하고 글자와 강조색을 밝게 조정한다. */
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0a0a26;
@@ -74,7 +60,7 @@
     --placeholder: #6f7190;
     --line: rgba(255, 255, 255, 0.10);
     --line-strong: rgba(255, 255, 255, 0.25);
-    --accent: #2a2a9e;                   /* SWU BLUE는 어두운 바탕에서 묻혀서 한 단계 밝게 */
+    --accent: #2a2a9e;                   /* SWU BLUE 한 단계 밝게 */
     --accent-hover: #3a3ab8;
     --accent-text: #a9a9ff;              /* 글자로 쓰는 강조색은 밝은 남색 */
     --accent-soft: rgba(169, 169, 255, 0.10);
@@ -92,7 +78,7 @@
    2. 페이지 전체 · 머리말(로고 + 제목)
    --------------------------------------------------------------------------- */
 
-/* 너비 · 높이에 테두리와 안쪽 여백을 포함해서 계산한다 (칸이 삐져나오지 않게) */
+/* 너비 · 높이에 테두리와 안쪽 여백을 포함해서 계산 */
 * { box-sizing: border-box; }
 
 body {
@@ -101,23 +87,21 @@ body {
   color: var(--text);
   /* 화면 맨 위의 SWU BLUE 띠 */
   border-top: 6px solid var(--swu-blue);
-  /* 윈도우는 맑은 고딕, 맥은 Apple SD 고딕 Neo로 한글이 보인다 */
+  /* 시스템 UI 글꼴을 우선하고, 사용할 수 없으면 뒤의 글꼴을 순서대로 적용한다. */
   font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
 }
 
 /* 내용 전체를 가운데에 최대 820px 너비로 */
 main { max-width: 820px; margin: 0 auto; padding: 28px 16px 80px; }
 
-/* 머리말: 로고와 제목을 한 줄에. 아래에 옅은 남색 선 */
+/* 로고와 제목을 한 줄에 놓고 아래에 구분선을 표시한다. */
 .brand {
   display: flex; align-items: center; gap: 14px;
   padding-bottom: 14px; margin-bottom: 14px;
   border-bottom: 1px solid var(--line-strong);
 }
-/* 로고 크기 (휴대폰에서는 10번에서 줄인다). 여백을 잘라낸 로고라 예전 56px(여백 포함)보다 엠블럼이 약 40% 크다 */
 .brand .logo { width: 64px; height: 64px; flex: none; }
-/* 어두운 화면: 남색 로고가 바탕에 묻히지 않게 흰 동그라미 위에 올린다.
-   안쪽 여백 없이(padding 0) 로고가 동그라미를 꽉 채운다 → 밝은 화면과 같은 크기(64px · 휴대폰 52px)로 보인다 */
+/* 다크 모드: 남색 로고가 바탕에 묻히지 않게 흰 동그라미 위에 올린다. */
 @media (prefers-color-scheme: dark) {
   .brand .logo { background: #ffffff; border-radius: 50%; padding: 0; }
 }
@@ -147,7 +131,7 @@ h1 { font-size: 24px; margin: 0; color: var(--title); letter-spacing: -0.3px; }
 /* 카드 제목: 단계 번호 동그라미와 글자를 한 줄에 */
 .card h2 { font-size: 15px; margin: 0 0 12px; display: flex; gap: 8px; align-items: center; }
 
-/* 단계 번호 동그라미 (1, 2, 3, ★, 4): SWU BLUE 바탕에 흰 글자 */
+/* 단계 번호는 원형 배지로 표시한다. Top 5의 별 배지는 별도 색상을 쓴다. */
 .step {
   display: inline-grid; place-items: center; flex: none;
   width: 24px; height: 24px; border-radius: 50%;
@@ -165,7 +149,7 @@ h1 { font-size: 24px; margin: 0; color: var(--title); letter-spacing: -0.3px; }
 
 label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
 
-/* 입력칸 한 묶음(이름표 + 칸). 기본은 넓게, small은 좁게(기간) */
+/* 입력칸 한 묶음(이름표 + 칸). 기본은 넓게, small은 좁게 */
 .field { flex: 1 1 160px; }
 .field.small { flex: 0 1 130px; }
 
@@ -178,15 +162,13 @@ input[type=text], input[type=number], textarea {
   color: var(--text);
   font: inherit;
 }
-/* 숫자 칸(기간 · 최대 수집 기사 수)의 위아래 화살표 버튼을 없앤다. 숫자는 직접 입력한다
-   (크롬 · 사파리 · 엣지는 ::-webkit-… 규칙, 파이어폭스는 appearance 규칙으로 숨긴다) */
+/* 기간 · 최대 수집 기사 수의 위아래 화살표 버튼을 없앤다. 숫자는 직접 입력한다 */
 input[type=number] { appearance: textfield; -moz-appearance: textfield; }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
-/* 입력칸 안의 예시 글자 (placeholder) */
 ::placeholder { color: var(--placeholder); }
-/* 입력 중인 칸: 강조색 테두리 + 바깥으로 옅게 번지는 테두리(ring) */
+/* 입력 중인 칸: 강조색 테두리 + 바깥으로 옅게 번지는 테두리 */
 input:focus, textarea:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
 
 button {
@@ -199,12 +181,12 @@ button {
 button:hover:not(:disabled) { background: var(--accent-hover); }
 /* 키보드(Tab)로 옮겨 왔을 때 테두리 */
 button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
-/* 처리하는 동안 버튼을 막아 두면(disabled) 회색으로 */
+/* 처리하는 동안 버튼을 막아 두면 회색으로 */
 button:disabled { background: var(--disabled); cursor: default; }
 /* 테두리만 있는 버튼 (지금은 쓰지 않지만 남겨 둠) */
 button.ghost { background: transparent; color: var(--accent-text); border: 1px solid var(--line-strong); }
 
-/* 카드 맨 아래 버튼 자리 (1번 [의미 찾기], 2번 [이 의미로 뉴스 모으기]): 입력칸 · 목록과 띄운다 */
+/* 입력 영역과 제출 버튼 사이에 여백을 둔다. */
 .actions { margin-top: 14px; }
 
 
@@ -214,8 +196,7 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
 
 .senses { display: grid; gap: 8px; }
 
-/* 의미 후보 하나 = 누를 수 있는 상자 (라디오 버튼 포함) */
-/* <label>이라 위의 label 규칙(흐린 글자 · 13px)을 물려받는다 → 기본 글자색 · 크기로 되돌린다 */
+/* 의미 후보 라벨은 전체를 눌러 선택할 수 있고, 후보 이름은 굵게 표시한다.*/
 .sense { display: block; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer;
          color: var(--text); font-size: 15px; margin: 0; }
 /* 고른 의미는 강조색 테두리와 옅은 바탕 */
@@ -244,12 +225,12 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
   max-height: 260px; overflow: auto;
 }
 
-/* 상태 한 줄 ("처리 중…", "준비 완료", 오류). err/ok 클래스로 색이 바뀐다 */
+/* 상태 문구는 .err일 때 오류 색상, .ok일 때 성공 색상으로 표시한다. */
 .status { font-size: 13px; margin-top: 8px; }
 .status.err { color: var(--err); }
 .status.ok { color: var(--ok); font-weight: 600; }
 
-/* 도는 동그라미 (기다리는 중 표시) */
+/* 기다리는 중 표시 */
 .spinner {
   display: inline-block; width: 12px; height: 12px;
   border: 2px solid var(--line); border-top-color: var(--accent-text); border-radius: 50%;
@@ -262,12 +243,12 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
    7. ★ 카드: 많이 보도된 기사 Top 5
    --------------------------------------------------------------------------- */
 
-/* 순위 목록. 한 줄 = [순위 숫자 | 제목 · 요약 · 언론사 · 비슷한 기사] */
+/* 순위 목록. */
 .hot { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .hot li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; }
 .hot .rank { font-weight: 700; color: var(--accent-text); text-align: center; }
 
-/* 대표 기사 제목 (누르면 원문이 새 탭에서 열림) */
+/* Top 5 카드안의 기사 링크 */
 .hot a { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .hot a:hover { color: var(--accent-text); text-decoration: underline; }
 
@@ -275,15 +256,13 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
 .hot .meta { font-size: 12px; color: var(--muted); margin-top: 2px; } /* 언론사 · 날짜 · 비슷한 기사 */
 .hot .dup { color: var(--accent-text); font-weight: 600; }               /* "비슷한 기사 N건" 글자 */
 
-/* 비슷한 기사 토글: "비슷한 기사 N건 ▸"을 누르면 묶인 기사 목록이 펼쳐진다.
-   HTML의 <details>/<summary>를 쓴다 → 누르면 열리고 다시 누르면 닫히는 동작은 브라우저가 해 준다 */
+/* 비슷한 기사 토글: "비슷한 기사 N건 ▸"을 누르면 묶인 기사 목록이 펼쳐진다. */
 .hot details { display: inline; }
 .hot details summary { display: inline; cursor: pointer; list-style: none; }
 .hot details summary::-webkit-details-marker { display: none; }     /* 사파리 · 크롬의 기본 ▶ 표시 숨김 */
 .hot details summary::after { content: " ▸"; font-size: 11px; }    /* 닫혀 있을 때 */
 .hot details[open] summary::after { content: " ▾"; }               /* 열려 있을 때 */
-/* 닫혀 있으면 목록을 숨긴다. <details>를 글자 줄 안에 두려고(inline) 모양을 바꾸면
-   크롬이 닫힌 내용을 숨기지 않아서(측정: 닫혀 있는데 목록 높이 90px) 직접 숨긴다 */
+/* details를 인라인으로 배치해도 접힌 기사 목록을 숨겨지도록 한다. */
 .hot details:not([open]) .similar { display: none; }
 
 /* 펼쳐진 비슷한 기사 목록 (회색 상자) */
@@ -292,7 +271,7 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
   display: grid; gap: 6px;
   background: var(--log); border-radius: 8px;
 }
-.hot .similar li { display: block; font-size: 13px; }   /* 순위 칸 배치(grid)를 쓰지 않는다 */
+.hot .similar li { display: block; font-size: 13px; }   /* 순위 칸 배치를 쓰지 않는다 */
 .hot .similar a { font-weight: 400; }                   /* 대표 기사 제목보다 가늘게 */
 
 
@@ -309,9 +288,9 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
   padding: 8px 14px; border-radius: 14px 14px 4px 14px;
 }
 
-/* 답변 말풍선 (왼쪽, 회색). 줄바꿈을 그대로 보여 준다 */
+/* 답변 말풍선은 원문의 줄바꿈을 그대로 유지한다. */
 .a { background: var(--log); padding: 12px 14px; border-radius: 14px 14px 14px 4px; white-space: pre-wrap; }
-.a .cite { color: var(--accent-text); font-weight: 600; }   /* 답변 속 "(기사 1)" 표시 */
+.a .cite { color: var(--accent-text); font-weight: 600; }   /* 답변 속 "(기사 N)" 표시 */
 .a.waiting { color: var(--muted); }                    /* 답변을 기다리는 동안 */
 
 /* 답변이 만들어지는 동안 끝에 깜빡이는 커서 */
@@ -322,8 +301,7 @@ button.ghost { background: transparent; color: var(--accent-text); border: 1px s
 }
 @keyframes blink { 50% { opacity: 0; } }
 
-/* 답변 맨 위: 어느 때 저장된 기사를 참고한 답변인지 (작은 글씨, 아래 선으로 본문과 나눔).
-   왼쪽 막대 색: db = 노랑 (DB에 저장해 둔 기사로 먼저 답함, 아직 새 기사가 안 들어감), fresh = 남색 (새로 모은 기사까지) */
+/* 답변 위의 왼쪽 선으로 기존 DB 기사만 참고한 답변과 새 기사까지 반영한 답변을 구분한다. */
 .basis {
   font-size: 12.5px; color: var(--muted); white-space: normal;
   margin-bottom: 8px; padding: 0 0 6px 8px; border-bottom: 1px solid var(--line);
@@ -366,12 +344,12 @@ a { color: var(--accent-text); }
 
   .card { padding: 16px 14px; border-radius: 10px; margin-bottom: 12px; }
 
-  /* 검색어 · 기간 · [의미 찾기]를 세로로: 각각 한 줄 전체 너비 */
+  /* 검색 조건 입력칸을 한 줄에 하나씩 배치한다. */
   .row { flex-direction: column; align-items: stretch; }
   .field, .field.small { flex: none; width: 100%; }
-  .actions button { width: 100%; padding: 11px 16px; }   /* 카드 맨 아래 버튼은 화면 너비 전체 */
+  .actions button { width: 100%; padding: 11px 16px; }   /* 제출 버튼을 카드 안쪽 너비에 맞춘다. */
 
-  /* 질문 칸은 [입력칸 | 질문] 버튼을 나란히 둔다 (대화창처럼) */
+  /* 질문 입력칸과 질문 버튼은 가로로 배치한다. */
   #f-ask { flex-direction: row; align-items: stretch; }
   #f-ask .field { flex: 1 1 auto; width: auto; }
   #f-ask button { width: auto; }
@@ -384,12 +362,11 @@ a { color: var(--accent-text); }
   /* Top 5: 순위 칸을 좁게 */
   .hot li { grid-template-columns: 18px 1fr; gap: 8px; }
 
-  /* 말풍선을 화면에 더 넓게 */
+  /* 모바일에서는 질문 말풍선의 최대 널비를 늘린다. */
   .q { max-width: 92%; }
   .a { padding: 10px 12px; }
 }
 
 
-/* 숨김: app.js가 이 클래스를 붙였다 뗐다 해서 카드 · 칸을 보이거나 숨긴다.
-   파일 맨 끝에 두는 이유: 같은 강도의 규칙은 뒤에 있는 것이 이긴다 → display를 정한 다른 규칙보다 항상 우선 */
+/* 숨김: app.js가 이 클래스를 붙였다 뗐다 해서 카드 · 칸을 보이거나 숨긴다. */
 .hidden { display: none; }

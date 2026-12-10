@@ -1,12 +1,12 @@
 """
-QuPicT 서비스 실행 파일: 사용자가 검색어로 뉴스를 모으고 질문하는 서비스만 들어 있다
+QuPicT 서비스 실행 파일 (터미널): 검색어로 뉴스를 모으고 질문한다
 
     python run.py 애플 30                 검색어 + 기간(일) → 의미 선택 → 수집 → 필터 → 인덱싱 → 질문
     python run.py                         검색어·기간을 입력받기
     python run.py 애플 30 --max 30        수집할 최대 기사 수 (기본 100)
     python run.py 애플 30 --timing        단계별 걸린 시간 표 보기 (속도 측정, qupict/utils/timing.py)
 
-흐름 (실제 일은 qupict/의 단계 파일이 한다)
+단계별 구현 위치
     [0단계] 의미 선택     qupict/prepare/sense.py
     [1단계] 수집          qupict/prepare/collect.py
     [2·3단계] 필터링      qupict/prepare/filtering.py
@@ -15,7 +15,7 @@ QuPicT 서비스 실행 파일: 사용자가 검색어로 뉴스를 모으고 �
     저장                  qupict/core/db.py (서비스 DB, Firestore)
 
 다른 용도의 실행 파일
-    python admin.py ...       서비스 DB 관리: 12개 대상 미리 수집·판정·인덱싱, 현황, 테이블 만들기
+    python admin.py ...       서비스 DB 관리: 저장된 대상 미리 수집·판정·인덱싱, 현황, DB 검색 인덱스 만들기
     python evaluate.py ...    평가: 정답 라벨, 질문 세트, 실험 A·B, 유사도 확인
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ setup_console()
 
 _EXIT_COMMANDS = {"종료", "exit", "quit", "q"}
 
-# 예전에 run.py에 있다가 다른 실행 파일로 옮긴 명령 → 안내만 한다
+# 이전 명령을 입력하면 현재 실행 파일을 안내한다.
 MOVED_COMMANDS = {
     "collect-all": "admin.py", "filter-all": "admin.py", "index-all": "admin.py",
     "status": "admin.py", "init-db": "admin.py",
@@ -57,13 +57,13 @@ def print_answer_header(question: str) -> None:
 
 
 def print_answer(answer: Answer, streamed: bool = False) -> None:
-    """streamed=True: 머리(질문)와 답변 글은 스트리밍하면서 이미 찍었으니 출처부터 찍는다."""
+    """streamed=True면 질문 머리와 답변은 스트리밍 중에 이미 찍었으므로 출처부터 찍는다."""
     if not streamed:
         print_answer_header(answer.question)
         print(answer.answer)
     print("-" * 60)
     if answer.sources:
-        # 답변에서 실제로 인용한 기사만 보여 준다 (번호는 답변 속 "(기사 N)"과 같게 유지)
+        # 인용 번호가 없으면 검색된 출처를 모두 보여 준다.
         shown = answer.cited or list(range(1, len(answer.sources) + 1))
         print("출처:")
         for i in shown:
@@ -79,8 +79,8 @@ def print_answer(answer: Answer, streamed: bool = False) -> None:
 
 def run_qa_loop(label: str, answer_fn: Callable[[str], Answer], streamed: bool = False,
                 first_question: str | None = None) -> None:
-    """streamed=True: answer_fn이 질문 머리와 답변 글을 스트리밍으로 직접 찍는다.
-    first_question: 주면 사용자 입력을 받기 전에 이 질문에 먼저 답한다 (고정 첫 질문: 수집된 기사 전체 요약)."""
+    """streamed=True면 answer_fn이 질문 머리와 답변을 스트리밍으로 직접 찍는다.
+    first_question을 주면 입력을 받기 전에 먼저 답한다 (수집된 기사 전체 요약 질문)."""
     if first_question:
         timing.reset()
         print_answer(answer_fn(first_question), streamed=streamed)
@@ -108,25 +108,21 @@ def _choose_sense(topic: str) -> SelectedSense:
 
 
 # ---------------------------------------------------------------------------
-# DB 버전 (기본)
+# DB 버전
 # ---------------------------------------------------------------------------
 
 @dataclass
 class PrepareResult:
-    """prepare_topic 결과."""
     topic_id: int
     collected: object          # collect.CollectResult (DB 재사용 · 새로 저장한 기사 수)
-    wrote: bool                # 이번 준비에서 판정·청크를 새로 저장했나 (False면 DB에 있던 것만 썼다)
+    wrote: bool                # 준비 직후 첫 검색 전에 잠시 기다릴지 정하는 값
 
 
 async def prepare_topic(selected: SelectedSense, period_days: int, max_articles: int = 100,
                         log: Callable[[str], None] = print) -> PrepareResult:
-    """[1~4단계] 수집 → 필터 → 인덱싱을 DB에 쌓는다. 이미 한 일은 건너뛴다.
-    log: 진행 상황을 한 줄씩 받을 함수 (기본 = 터미널에 출력. web.py는 화면에 보여 줄 목록에 쌓는다)
-
-    수집 뒤 판정·인덱싱할 기사가 남았는지 먼저 센다 (pipeline.count_pending, 약 0.2초).
-    0건인 단계는 부르지 않는다: 할 일이 없어도 각 단계가 topic 기사 전체를 DB에서 불러와 1.5초씩 걸렸기 때문.
-    같은 검색어를 다시 준비할 때 DB에 쌓인 판정·청크를 그대로 쓰는 것이 로그에 그대로 보인다."""
+    """[1~4단계] 수집 · 필터링 · 본문 인덱싱 결과를 DB에 저장한다.
+    같은 대상은 DB의 판정과 청크를 다시 쓰고, 남은 일(판정 · 인덱싱할 기사 수)을 먼저 세어 할 일 없는 단계는 건너뛴다.
+    진행 상황은 log로 보낸다 (터미널은 출력, 웹은 화면 목록)."""
     from qupict.core import db
     from qupict.prepare.collect import build_search_terms, collect_to_db
     from qupict.prepare.filtering import filter_topic
@@ -142,7 +138,6 @@ async def prepare_topic(selected: SelectedSense, period_days: int, max_articles:
     with timing.timed("남은 일 세기(DB)") as t:
         pending = await asyncio.to_thread(count_pending, topic_id, INDEX_STATUSES)
         t.note = f"판정할 기사 {pending.unjudged}건, 인덱싱할 기사 {pending.unindexed}건"
-    # 질문 가능 기사 세기는 판정만 보므로(인덱싱 결과와 무관) 판정 뒤 인덱싱하는 동안 동시에 해 둔다
     wrote = False
     if pending.unjudged:
         with timing.timed("[2·3단계] 필터링"):
@@ -151,11 +146,12 @@ async def prepare_topic(selected: SelectedSense, period_days: int, max_articles:
         wrote = True
     else:
         log("[2·3단계] 필터링 → 새로 판정할 기사 없음 (DB에 저장된 판정 그대로 사용)")
+    # 기사 수는 판정 결과만 있으면 셀 수 있어 인덱싱과 같이 진행한다.
     usable_task = asyncio.create_task(asyncio.to_thread(
         db.get_topic_articles, topic_id, period_days=period_days, statuses=("관련", "보류")))
-    # 판정을 새로 했으면 청크가 필요한 기사가 생겼을 수 있으므로 인덱싱도 한다 (할 일이 없으면 index_topic이 0건으로 끝남)
+
     if pending.unjudged or pending.unindexed:
-        # 준비 단계는 본문만. 이미지 → 글(OCR·VLM)은 "준비 완료" 뒤 add_image_text가 백그라운드에서 한다
+        # 준비 단계는 본문만. 이미지 → 글(OCR·VLM)은 준비 완료 뒤 add_image_text가 한다
         with timing.timed("[4단계] 인덱싱 (본문)"):
             indexed = await index_topic(topic_id, describe_images=False)
         log(f"[4단계] 인덱싱 (새 기사만) → {indexed.summary()}")
@@ -173,8 +169,8 @@ IMAGE_TEXT_NAMES = {"ocr": "이미지 속 글자 읽기(OCR)", "vlm": "이미지
 
 
 def image_text_mode() -> str | None:
-    """준비 완료 뒤 할 이미지 → 글 방법 ("ocr" / "vlm"). 하지 않으면 None.
-    설정은 IMAGE_TEXT (qupict/core/config.py). OCR인데 고른 엔진(OCR_ENGINE)의 라이브러리가 없으면 하지 않는다."""
+    """준비 완료 뒤 이미지를 글로 바꿀 방법 ("ocr" / "vlm"), 하지 않으면 None.
+    IMAGE_TEXT 설정을 따르고, OCR인데 고른 엔진(OCR_ENGINE)의 라이브러리가 없으면 None."""
     mode = settings.image_text
     if mode not in IMAGE_TEXT_NAMES:
         return None
@@ -187,9 +183,7 @@ def image_text_mode() -> str | None:
 
 async def add_image_text(topic_id: int, log: Callable[[str], None] = print,
                          note: str = "그동안 질문해도 됩니다.") -> None:
-    """[4단계 뒤] 기사 이미지를 글로 바꿔(OCR 또는 VLM) 이미지 청크를 더한다.
-    터미널(run.py)은 "준비 완료" 뒤에 돌려서 그동안 질문을 받는다. 끝나면 그 뒤 질문부터 이미지 내용도 검색된다.
-    웹(web.py)은 이게 끝나야 질문에 답한다 → note로 시작 안내 문구를 바꿔 넘긴다."""
+    """기사 이미지에서 읽은 글자나 생성한 설명을 검색에 추가한다."""
     from qupict.prepare.indexing import index_topic
 
     mode = image_text_mode()
@@ -205,7 +199,7 @@ async def add_image_text(topic_id: int, log: Callable[[str], None] = print,
 
 
 def start_image_text_in_background(topic_id: int, log: Callable[[str], None] = print) -> threading.Thread:
-    """add_image_text를 다른 스레드에서 돌린다 (터미널 질문 반복과 동시에). 실패해도 질문에는 영향 없음."""
+    """add_image_text를 다른 스레드에서 돌려 터미널 질문과 동시에 한다. 실패해도 질문에는 영향이 없다."""
     def work() -> None:
         try:
             asyncio.run(add_image_text(topic_id, log=log))
@@ -217,25 +211,21 @@ def start_image_text_in_background(topic_id: int, log: Callable[[str], None] = p
     return thread
 
 
-# 준비(수집 → 필터링 → 인덱싱)가 끝난 뒤 "준비 완료"를 알리기 전에 기다리는 시간(초).
-# 팀 결정(2026-11-13): 준비 직후 첫 질문에서 저장된 내용을 가끔 못 찾는 것 같아 여유를 둔다.
-# 참고: 저장은 각 단계 안에서 쓰기(batch commit)가 끝난 뒤 다음 단계로 넘어가므로, 이 대기가 없어도
-#   저장 자체는 끝나 있다. 원인이 확인되면 0으로 줄여도 된다.
+# 방금 저장한 기사가 첫 검색에서 빠지는 경우를 고려해 잠시 기다린다.
 PREPARE_SETTLE_SECONDS = 3
 
 
 def wait_after_prepare(log: Callable[[str], None] = print, wrote: bool = True) -> None:
     """준비가 끝난 뒤 PREPARE_SETTLE_SECONDS초 기다린다 (0이면 바로 돌아온다).
-    wrote=False(이번 준비에서 새로 저장한 것이 없음)면 기다리지 않는다: 이 대기는 "방금 저장한 내용을
-    첫 질문에서 못 찾을까 봐" 둔 것이라, DB에 예전부터 있던 내용만 쓸 때는 기다릴 이유가 없다."""
+    wrote=False(새로 저장한 것이 없음)면 기다리지 않는다 (방금 저장한 내용을 대비한 대기이므로)."""
     if PREPARE_SETTLE_SECONDS > 0 and wrote:
         log(f"저장 내용을 정리하는 중… ({PREPARE_SETTLE_SECONDS}초)")
         time.sleep(PREPARE_SETTLE_SECONDS)
 
 
 def oldest_searchable_or_none(topic_id: int, period_days: int | None):
-    """질문에 쓸 수 있는 기사 중 가장 오래된 발행일 (답변에서 "○○부터 오늘까지" 기간을 밝힐 때).
-    조회가 실패해도 질문 답변은 해야 하므로 None을 돌려준다 (그때 답변은 기간 없이 "최신 뉴스를 못 찾았다"고 한다)."""
+    """질문에 쓸 수 있는 기사 중 가장 오래된 발행일 (답변에서 "○○부터" 기간을 밝힐 때 쓴다).
+    조회에 실패해도 답변은 해야 하므로 None을 돌려준다 (그러면 답변에 기간을 밝히지 않는다)."""
     from qupict.answer.retrieval import oldest_searchable_date
     try:
         return oldest_searchable_date(topic_id, period_days)
@@ -254,9 +244,8 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
     wait_after_prepare(wrote=prepared.wrote)
     oldest = oldest_searchable_or_none(topic_id, period_days)
     if image_text_mode():
-        # 질문 입력 줄과 섞이지 않게 한 줄 띄우고 찍는다
         start_image_text_in_background(topic_id, log=lambda s: print(f"\n{s}"))
-    turns: list[tuple[str, str]] = []      # 앞서 한 질문·답변 ("그 사람 직업은?" 같은 질문을 알아듣는 데 씀)
+    turns: list[tuple[str, str]] = []      # 앞서 한 질문·답변 ("그 사람 직업은?" 같은 질문을 알아듣는 데 쓴다)
 
     def answer(question: str) -> Answer:
         history = history_text(turns)
@@ -264,7 +253,6 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
             hits = search_topic(topic_id, question, selected, period_days=period_days,
                                 history="" if history == NO_HISTORY else history)
             t.note = f"기준 통과 청크 {len(hits)}개"
-        # 답변은 스트리밍: 만들어지는 글자를 바로 화면에 찍는다 (첫 글자가 빨리 보임, 완성된 답변은 같음)
         print_answer_header(question)
         result = generate_answer_from_chunks(question, hits, on_token=lambda s: print(s, end="", flush=True),
                                              subject=answer_subject(selected), period=answer_period(oldest),
@@ -281,7 +269,7 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
 # 메모리 버전 (DB 없이)
 # ---------------------------------------------------------------------------
 
-# 질문 답변에 쓸 판정. '보류'도 넣는다: LLM이 확신하지 못한 기사를 버리면 놓치는 정보(Recall)가 생기기 때문
+# 관련 기사를 놓칠 수 있어 보류 기사도 검색에 포함한다.
 ANSWER_STATUSES = ("관련", "보류")
 
 
@@ -292,14 +280,14 @@ class NewsSession:
     store: object  # FAISS
     # {중복 기사 link: 대표 기사 link}: 웹 화면의 "많이 보도된 기사"(qupict/prepare/hot.py)가 센다
     duplicates: dict[str, str] = field(default_factory=dict)
-    # 중복 기사까지 포함한 수집 기사 전체: "많이 보도된 기사" 한 줄 요약이 묶인 기사들의 본문을 볼 때 쓴다
+    # 중복 기사까지 포함한 수집 기사 전체 ("많이 보도된 기사" 한 줄 요약이 묶인 기사 본문을 볼 때 쓴다)
     pool: list[Article] = field(default_factory=list)
 
 
 async def collect_news(selected: SelectedSense, period_days: int, max_articles: int = 100,
                        log: Callable[[str], None] = print) -> NewsSession | None:
-    """[메모리 버전] 고른 의미로 뉴스를 수집·필터링하고 FAISS 인메모리 벡터스토어를 만든다.
-    log: 진행 상황을 한 줄씩 받을 함수 (기본 = 터미널에 출력. web.py는 화면에 보여 줄 목록에 쌓는다)"""
+    """[메모리 버전] 고른 의미로 뉴스를 수집 · 필터링하고 FAISS 인메모리 벡터스토어를 만든다.
+    log: 진행 상황을 받을 함수 (기본은 터미널 출력, web.py는 화면 목록에 쌓는다)"""
     from qupict.prepare.collect import build_search_terms, collect_articles
     from qupict.prepare.filtering import filter_articles
     from qupict.answer.retrieval import build_in_memory_store
@@ -330,6 +318,7 @@ async def collect_news(selected: SelectedSense, period_days: int, max_articles: 
 
 
 def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int = 100) -> None:
+    """수집한 기사로 메모리 검색 세션을 만들고 터미널에서 질문을 받는다."""
     from qupict.answer.qa import answer_period, answer_subject, first_question, generate_answer, oldest_date
     from qupict.answer.retrieval import retrieve_relevant_articles
 
@@ -347,16 +336,17 @@ def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int 
 
 
 def cmd_ask(words: list[str], max_articles: int = 100) -> None:
+    """검색어와 기간을 정하고, DB 설정 유무에 따라 DB 또는 메모리 모드로 질의응답을 시작한다."""
     validate_settings()
     period_days = int(words.pop()) if words and words[-1].isdigit() else None
     topic = " ".join(words) if words else read_line("검색어를 입력하세요: ")
     if period_days is None:
         period_days = read_period_days()
-    memory = not settings.has_db                 # 메모리 버전은 DB 설정이 없을 때만 쓴다
+    memory = not settings.has_db
     if memory:
         print("FIRESTORE_PROJECT가 없어 DB 없이(메모리 버전으로) 실행합니다.")
     from qupict.prepare.collect import warm_up_parser
-    warm_up_parser()        # 크롤링 해석용 프로세스(약 2초)를 의미를 고르는 동안 미리 띄워 둔다
+    warm_up_parser()        # 의미를 고르는 동안 크롤링 파서를 미리 띄운다.
     selected = _choose_sense(topic)
     if memory:
         run_ask_memory(selected, period_days, max_articles)
@@ -378,11 +368,11 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in MOVED_COMMANDS:       # 예전 명령을 쓰면 새 실행 파일을 알려 준다
+    if argv and argv[0] in MOVED_COMMANDS:
         print(f"'{argv[0]}' 명령은 {MOVED_COMMANDS[argv[0]]}로 옮겼습니다: "
               f"python {MOVED_COMMANDS[argv[0]]} {' '.join(argv)}")
         sys.exit(2)
-    if argv and argv[0] == "ask":                # 예전처럼 python run.py ask 애플 30 도 그대로 동작
+    if argv and argv[0] == "ask":                # 예전 실행 형식인 'run.py ask 검색어 기간'도 지원한다.
         argv = argv[1:]
     args = _parser().parse_args(argv)
     if args.timing:

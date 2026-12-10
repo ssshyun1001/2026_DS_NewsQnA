@@ -158,7 +158,7 @@ python web.py                                       # http://127.0.0.1:8000
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` (1536차원)               |
 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 네이버 클라우드 플랫폼 **API HUB** 뉴스 검색 키 (개발자센터 키는 401) |
 | `FIRESTORE_PROJECT` | GCP 프로젝트 id (`qupict`). 비우면 DB 없이 메모리 버전        |
-| `RELEVANCE_SIMILARITY_THRESHOLD` | 답변 근거 최소 유사도 (기본 0.5)                           |
+| `RELEVANCE_SIMILARITY_THRESHOLD` | 벡터 검색 최소 유사도 (기본 0.5). BM25 키워드 결과에는 적용하지 않음 |
 | `IMAGE_TEXT` | 사진 처리: `ocr`(기본) / `vlm`(LLM 설명) / `off`        |
 | `OCR_ENGINE` | OCR 엔진: `easyocr`(기본, 비용 0) / `vision`(Google Cloud Vision API, 월 1,000장 무료 뒤 유료) |
 | `DEDUP_BY`, `DEDUP_RULE`, `DEDUP_*_THRESHOLD` | 중복 제거 기준 · 규칙 · 임계값                             |

@@ -15,20 +15,6 @@ DB 저장·조회 (Google Cloud Firestore + 벡터 검색)
 [5단계] 검색은 chunks에서 search_keys(topic · 판정) + 발행일 기간으로 거른 뒤 find_nearest(코사인)로 찾는다.
 판정이 바뀌면(save_judgments 등) 그 기사 청크의 search_keys도 같이 바꾼다 (_sync_search_keys).
 
-단계별로 쓰는 함수
-  초기화       init_db()  (검색에 필요한 복합 인덱스 · 벡터 인덱스 만들기)
-  [0단계]      get_sense_candidates / save_sense_candidates / record_sense_use
-               save_topic / get_topic / list_topics / mark_topic_collected
-  [1단계]      link_known_articles  → DB에 이미 있는 기사는 topic에 연결만 하고, 새로 크롤링할 것만 돌려준다
-               save_articles
-  [2·3단계]    get_topic_articles / save_article_embeddings
-               reset_topic_filter / save_duplicates / save_judgments / copy_duplicate_judgments / save_labels
-  [4단계]      get_images_to_describe / save_image_descriptions / described_image_rows / processed_image_counts
-               get_articles_without_chunks / save_chunks_many
-  [5단계]      search_chunks / searchable_stats
-  현황 · 평가  count_pending / topic_status_rows / representative_count / label_rows / labeled_links
-               duplicate_groups / articles_by_links / evidence_lookup / ping
-
 기간은 topic에 저장하지 않는다. 조회할 때 period_days를 주면 기준 시각(now, 기본 = 지금 = 질문한 시각)에서
 period_days일 전 ~ now 사이에 발행된(pub_date) 기사만 돌려준다.
 """
@@ -68,7 +54,7 @@ _client_lock = threading.Lock()
 
 
 def _client():
-    """Firestore 클라이언트 (프로그램에서 하나를 같이 쓴다. 스레드에서 같이 써도 안전).
+    """Firestore 클라이언트.
     인증: Cloud Run은 붙어 있는 서비스 계정, 로컬은 GOOGLE_APPLICATION_CREDENTIALS(서비스 계정 키 파일)."""
     global _client_obj
     with _client_lock:
@@ -85,7 +71,7 @@ def _transact(fn: Callable):
 
 
 def warm_up() -> None:
-    """클라이언트를 만들고 인증 토큰을 미리 받아 둔다 (뒤에서 진행되고 바로 돌아온다). 웹 서버를 켤 때 부른다."""
+    """클라이언트를 만들고 인증 토큰을 미리 받아 둔다. 웹 서버를 켤 때 부른다."""
     if settings.has_db:
         threading.Thread(target=_safe_ping, daemon=True).start()
 
@@ -240,7 +226,7 @@ def _new_sense(query: str, s: Sense, rank: Optional[int], model: str, includes: 
 
 
 def get_sense_candidates(query: str) -> Optional[SenseCandidates]:
-    """저장된 의미 후보를 돌려준다: LLM 후보 + 예전에 "기타"로 직접 입력해 저장된 의미.
+    """저장된 의미 후보를 돌려준다: LLM 후보 + "기타"로 직접 입력해 저장된 의미.
     많이 고른 순(use_count) → LLM 순위 → 직접 입력(먼저 저장한 순). 저장된 게 없으면 None."""
     rows = [d for _, d in _stream(SENSES, ("query", "==", query))]
     if not rows:
@@ -275,7 +261,7 @@ def save_sense_candidates(candidates: SenseCandidates) -> None:
 
 def record_sense_use(query: str, sense: Sense, includes: Iterable[str] = ()) -> None:
     """사용자가 이 의미를 골랐다고 기록한다 (use_count + 1).
-    직접 입력한 의미는 처음이면 저장한다 → 다음부터 이 검색어의 후보로 나온다 (LLM 다시 안 부름).
+    직접 입력한 의미는 처음이면 저장해서, 다음부터 이 검색어의 후보로 나온다 (LLM을 다시 부르지 않는다).
     같은 이름의 LLM 후보가 있으면 그 내용은 덮어쓰지 않고 고른 횟수만 올린다."""
     ref = _ref(SENSES, _sense_id(query, sense.name))
     includes = list(includes)
@@ -400,7 +386,7 @@ def link_known_articles(topic_id: int, metas: list[NewsMeta]) -> list[NewsMeta]:
 def save_articles(topic_id: int, articles: list[Article]) -> dict[str, str]:
     """기사·이미지를 저장하고 topic에 연결한다. 이미 있는 기사는 본문 등을 갱신한다. {link: article_key}를 돌려준다.
 
-    언론사 · 발행일 · 임베딩은 새 값이 있을 때만 바꾼다. 이미지 설명(llm_description)은 남긴다.
+    언론사 · 발행일 · 임베딩은 새 값이 있을 때만 바꾼다. 이미지 글(llm_description)은 남긴다.
     이미 이 topic에 연결된 기사는 연결(판정 등)을 그대로 둔다.
     """
     if not articles:
@@ -420,7 +406,7 @@ def save_articles(topic_id: int, articles: list[Article]) -> dict[str, str]:
         if a.embedding is not None:
             data["embedding"] = Vector(_vec(a.embedding))
             data["embedding_model"] = settings.embedding_model
-        if a.images:   # 빈 맵을 merge로 쓰면 기존 이미지(설명 포함)가 지워지므로 이미지가 있을 때만
+        if a.images:   # 빈 맵을 merge로 쓰면 기존 이미지(글 포함)가 지워져서 이미지가 있을 때만 쓴다
             data["images"] = {_image_key(img.url): {"position": i, "url": img.url, "caption": img.caption}
                               for i, img in enumerate(a.images)}
             data["image_bases"] = firestore.ArrayUnion(sorted({img.url.split("?")[0] for img in a.images}))
@@ -643,7 +629,7 @@ def _representatives(topic_id: int, statuses: Iterable[str], fields: Optional[li
 
 
 def get_images_to_describe(topic_id: int, statuses: Iterable[str] = ("관련",)) -> list[ImageToDescribe]:
-    """판정을 통과한 기사 중 아직 LLM 설명이 없는 이미지 (기사 link 순 → 기사 안 순서)."""
+    """판정을 통과한 기사 중 아직 글(VLM 설명 · OCR 글자)이 없는 이미지 (기사 link 순 → 기사 안 순서)."""
     reps = _representatives(topic_id, statuses, fields=[])
     docs = _get_all(ARTICLES, [d["article_key"] for d in reps], fields=["link", "images"])
     out = []
@@ -655,7 +641,7 @@ def get_images_to_describe(topic_id: int, statuses: Iterable[str] = ("관련",))
 
 
 def save_image_descriptions(items: list[tuple[str, str]], model: Optional[str] = None) -> None:
-    """여러 이미지의 LLM 설명을 한 번에 저장한다. items = [(image_id, 설명)]"""
+    """여러 이미지의 글(VLM 설명 또는 OCR 글자)을 한 번에 저장한다. items = [(image_id, 글)]"""
     if not items:
         return
     w = _Writes()
@@ -952,9 +938,8 @@ INDEXES = [
 
 
 def init_db(wait: bool = False) -> list[str]:
-    """검색에 필요한 복합 인덱스 · 벡터 인덱스를 만든다 (이미 있으면 건너뜀). 여러 번 실행해도 안전하다.
-    인덱스를 처음 만들면 Firestore가 몇 분 동안 만든다 (그동안 검색은 '인덱스 필요' 오류).
-    필요한 권한: Cloud Datastore 색인 관리자 (roles/datastore.indexAdmin). 각 인덱스의 상태 글을 돌려준다."""
+    """검색에 필요한 복합 인덱스 · 벡터 인덱스를 만든다 (이미 있으면 건너뛴다).
+    처음 만들면 Firestore가 몇 분 동안 만들고, 그동안 검색하면 '인덱스 필요' 오류가 난다."""
     from google.api_core.exceptions import AlreadyExists
     from google.cloud import firestore_admin_v1 as fa
 

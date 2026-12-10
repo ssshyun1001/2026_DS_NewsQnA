@@ -24,8 +24,8 @@ def setup_console() -> None:
         except Exception:
             pass
         # Windows 기본 루프(Proactor)는 상대 서버가 먼저 끊은 연결을 닫을 때
-        # "Exception in callback _ProactorBasePipeTransport._call_connection_lost ... WinError 10054"를
-        # 찍는다 (크롤링 중 언론사 서버가 끊으면 자주 남, 동작에는 영향 없음). Selector 루프는 이 문제가 없다.
+        # "Exception in callback _ProactorBasePipeTransport._call_connection_lost ... WinError 10054"를 찍는다
+        # (크롤링 중 언론사 서버가 끊으면 자주 나오고, 동작에는 영향이 없다). Selector 루프는 이 문제가 없다.
         import asyncio
         policy = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
         if policy is not None:
