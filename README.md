@@ -147,7 +147,6 @@ python web.py                                       # http://127.0.0.1:8000
 | `run.py` | 터미널 서비스 | `python run.py 강남 30` |
 | `admin.py` | DB 관리 | `collect 검색어` · `filter-all` · `index-all` · `status` |
 | `evaluate.py` | 평가 | `exp-a` · `exp-b` · `sim` · `make-qa` |
-| `tests/run_offline.py` | 오프라인 테스트 (API · DB 없이) | `python tests/run_offline.py` |
 
 <details>
 <summary><b>환경변수</b></summary>
@@ -172,26 +171,65 @@ python web.py                                       # http://127.0.0.1:8000
 
 ```text
 2026_DS_NewsQnA/
-├── web.py · run.py · admin.py · evaluate.py   실행 파일
-├── qupict/            파이프라인 (역할별 폴더, 단계 하나 = 파일 하나)
-│   ├── core/          config.py · schemas.py · llm.py · db.py   설정 · 데이터 형태 · LLM · DB 연결
-│   ├── prepare/       뉴스 준비 ①~⑤
-│   │   ├── sense.py       ① 의미 구분
-│   │   ├── collect.py     ② 뉴스 수집
-│   │   ├── filtering.py   ③ 중복 제거 · 필터링
-│   │   ├── indexing.py · ocr.py   ④ 청크 · OCR · 임베딩
-│   │   └── hot.py         ⑤ 이슈 브리핑
-│   ├── answer/        질문 답변 ⑥: retrieval.py · bm25.py · qa.py (하이브리드 검색 · 답변)
-│   ├── utils/         concurrency.py · timing.py · cli.py   동시 실행 · 시간 측정 · 터미널 입력
-│   └── pipeline.py    admin 일괄 처리 (여러 단계를 묶음)
-├── web/               웹 화면
-├── evaluation/        실험 · 평가
-│   ├── filtering/     실험 A: 필터링 (정답 라벨 · 중복 제거 확인)
-│   ├── retrieval/     실험 B: 검색 (골든셋 · 유사도 확인)
-│   └── common.py · benchmark.py   공통 지표 · 속도 측정
-├── tests/             오프라인 테스트
-└── docs/              개발 로그(PROGRESS.md) · 구조 설명(STRUCTURE.md) · 팀 상의 목록(DISCUSSION.md) · 코드 정리 목록(CLEANUP.md)
+├── web.py                 웹 서비스 (Cloud Run 배포 대상)
+├── run.py                 터미널 서비스
+├── admin.py               DB 관리 (수집 · 판정 · 인덱싱 일괄, 현황, 인덱스 만들기)
+├── evaluate.py            실험 · 평가 실행
+├── requirements.txt       패키지 목록
+├── Dockerfile             Cloud Run 배포 이미지 (.dockerignore)
+├── .env.example           환경변수 예시 (복사해서 .env로)
+│
+├── qupict/                파이프라인 (역할별 폴더, 단계 하나 = 파일 하나)
+│   ├── core/
+│   │   ├── config.py          설정값 (환경변수)
+│   │   ├── schemas.py         기사 · 의미 등 데이터 형태
+│   │   ├── llm.py             LLM · 임베딩 연결
+│   │   └── db.py              Firestore 저장 · 조회 (DB를 쓰는 코드는 여기 한 곳)
+│   ├── prepare/           뉴스 준비 ①~⑤
+│   │   ├── sense.py           ① 의미 구분
+│   │   ├── collect.py         ② 뉴스 수집 (네이버 검색 + 본문 · 이미지 크롤링)
+│   │   ├── filtering.py       ③ 중복 제거 · 규칙 필터 · LLM 판정
+│   │   ├── indexing.py        ④ 청크 · 임베딩 · 이미지 글
+│   │   ├── ocr.py             ④ 사진 속 글자 읽기 (EasyOCR)
+│   │   └── hot.py             ⑤ 이슈 브리핑 (많이 보도된 기사 Top 5)
+│   ├── answer/            질문 답변 ⑥
+│   │   ├── retrieval.py       하이브리드 검색 (벡터 + BM25)
+│   │   ├── bm25.py            키워드(BM25) 검색 · RRF 합치기
+│   │   └── qa.py              근거 기반 답변 + 출처
+│   ├── utils/             concurrency.py · timing.py · cli.py   동시 실행 · 시간 측정 · 터미널 입력
+│   └── pipeline.py        admin 일괄 처리 (여러 단계를 묶음)
+│
+├── web/                   웹 화면
+│   ├── index.html · style.css · app.js
+│   └── QuPicT.png · QuPicT_logo.svg · icon-32.png · icon-180.png   로고 · 아이콘
+│
+├── evaluation/            실험 · 평가
+│   ├── filtering/         실험 A: 관련성 필터링
+│   │   ├── build_labeled_set.py   정답 라벨 만들기
+│   │   ├── labeled_store.py       라벨 파일 읽기 · 쓰기 (검색어 단위로 나눠 저장)
+│   │   ├── labeled_set_1.json · labeled_set_2.json   정답 라벨 (988건)
+│   │   ├── exp_a_filtering.py     필터링 방법 비교
+│   │   ├── check_dedup.py         중복 제거 확인
+│   │   └── results/               실험 A 결과 · 중복 확인 결과 · LLM 판정 캐시(llm_cache.json)
+│   ├── retrieval/         실험 B: 검색 방식
+│   │   ├── qa_set.csv             골든셋 (정제된 질문)
+│   │   ├── qa_set_hyde_hybrid_varied.csv   골든셋 (다양한 형태 질문)
+│   │   ├── qa_set.py              질문 세트 읽기 · 근거 확인
+│   │   ├── exp_b_retrieval.py     base · HyDE · Multi-Query · Reranker · Hybrid 비교
+│   │   ├── exp_b_hyde_hybrid.py   HyDE × Hybrid, 두 질문 세트 비교
+│   │   ├── exp_b_image.py         이미지 질문 검색
+│   │   ├── similarity.py          유사도 확인
+│   │   └── results/               실험 B 결과
+│   ├── common.py          공통 지표 계산 · 결과 저장
+│   └── benchmark.py       단계별 속도 측정
+│
+└── docs/
+    ├── PROGRESS.md        개발 로그 (날짜별)
+    ├── DBstructure.md     DB 구조 (Firestore 컬렉션 · 필드 · 인덱스)
+    └── DISCUSSION.md      팀 상의 목록
 ```
+
+결과 파일 이름은 `날짜_실험_무엇을_기법` 형식입니다 (예: `20261116_expB_retrieval_base_hyde_reranker.csv`).
 
 <details>
 <summary><b>DB 테이블 설계 (Google Cloud Firestore)</b></summary>
@@ -206,6 +244,7 @@ python web.py                                       # http://127.0.0.1:8000
 
 - 기간은 저장하지 않고 **발행일로 조회할 때** 정해서, 같은 topic을 기간만 바꿔 재사용합니다.
 - 시스템 판정과 사람이 붙인 정답을 따로 저장해 실험에서 바로 비교합니다.
+- 필드 · 인덱스 · 규칙은 [docs/DBstructure.md](docs/DBstructure.md)에 있습니다.
 
 </details>
 

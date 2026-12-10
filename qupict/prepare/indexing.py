@@ -12,7 +12,7 @@
   3) 임베딩 저장   청크마다 임베딩을 만들어 DB chunks에 저장 → 5단계 Firestore 벡터 검색에 쓴다
 
   index_topic(topic_id)    DB 버전: 아직 청크가 없는 기사만 처리 (다시 실행해도 안전)
-  split_into_chunks(text)  청크 나누기만 따로 (실험·테스트용)
+  split_into_chunks(text)  본문 청크 나누기 (index_topic 안에서 쓰고, 따로 불러 확인할 수도 있다)
 
 비용: 이미지 설명은 이미지 1장에 LLM 호출 1번(의미 후보 만들기와 비슷한 비용)이라,
 기사당 최대 MAX_IMAGES_PER_ARTICLE장만 설명한다. 청크 임베딩은 거의 무료다.

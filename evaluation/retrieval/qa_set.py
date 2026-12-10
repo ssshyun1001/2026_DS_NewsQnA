@@ -50,7 +50,7 @@ class QAItem:
 def load_qa(path: Path | None = None, query: str | None = None, resolve: bool = True) -> list[QAItem]:
     """질문 세트 CSV를 읽는다.
     resolve=True: 빈 의미 채우기 · 대표 기사 link 넣기 · 확인할 것 출력 (DB 읽기). False: 파일에 적힌 그대로."""
-    # 기본 경로는 부를 때 정한다 (정의할 때 정하면 테스트에서 경로를 바꿔도 실제 파일을 건드리게 됨)
+    # 기본 경로는 부를 때 정한다 (인자 기본값으로 두면 정의할 때 값이 고정되어, 나중에 QA_PATH를 바꿔도 따르지 않음)
     path = path or QA_PATH
     if not path.exists():
         return []

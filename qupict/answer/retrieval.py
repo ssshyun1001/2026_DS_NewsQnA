@@ -252,7 +252,7 @@ def warm_up_search(topic_id: int, statuses: tuple[str, ...] = SEARCH_STATUSES) -
 
 def lexical_search(topic_id: int, question: str, limit: int, period_days: int | None = None,
                    statuses: tuple[str, ...] = SEARCH_STATUSES) -> list:
-    """하이브리드 검색의 키워드(BM25) 쪽 (qupict/answer/bm25.py). 테스트에서 바꿔 끼우기 쉽게 따로 둔다."""
+    """하이브리드 검색의 키워드(BM25) 쪽 (qupict/answer/bm25.py를 부른다)."""
     from qupict.answer import bm25
 
     return bm25.search(topic_id, question, limit, period_days, statuses)
