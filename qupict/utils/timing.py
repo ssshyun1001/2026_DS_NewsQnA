@@ -2,22 +2,8 @@
 단계별 시간 측정: 어느 단계가 느린지 숫자로 보기 위한 도구 (최적화 전에 먼저 재 보기)
 
     python run.py 강남 30 --timing        수집~인덱싱이 끝날 때, 질문마다 답변이 끝날 때 시간표를 보여 준다
-    QUPICT_TIMING=1 python admin.py ...   다른 실행 파일에서는 환경변수로 켠다 (요약표는 각 실행 파일이 report를 불러야 나옴)
+    QUPICT_TIMING=1 python admin.py ...   다른 실행 파일에서는 환경변수로 켠다 (요약표는 각 실행 파일이 report를 불러야 나온다)
 
-코드에서 쓰는 법
-
-    from qupict.utils import timing
-
-    with timing.timed("본문 크롤링") as t:      # with 블록 안의 시간을 잰다 (await 기다린 시간 포함)
-        articles = await crawl_articles(metas)
-        t.note = f"{len(articles)}건"           # 끝난 뒤에야 아는 정보는 note에 적는다
-
-    timing.add("청크 임베딩", 3.2, "기사 40건")   # 반복문 안에서 직접 잰 시간을 합쳐서 한 줄로 남길 때
-
-    timing.reset()                              # 기록 비우기 (질문 하나, 수집 한 번 단위로)
-    timing.report("질문 답변")                   # 요약표 출력
-
-  - 꺼져 있으면(기본) 아무것도 기록·출력하지 않는다. 서비스 동작·속도에 영향 없음.
   - timed 안에서 다시 timed를 쓰면 요약표에서 들여쓰기로 보인다 (예: 1단계 수집 > 본문 크롤링).
   - 비율(%)은 맨 바깥 단계들의 합(= 총 시간) 기준이다.
   - asyncio.gather로 동시에 도는 작업 "안"에서는 쓰지 않는다 (들여쓰기 단계가 꼬인다). gather 바깥을 잰다.
@@ -42,8 +28,7 @@ class Record:
     depth: int = 0          # 0 = 맨 바깥 단계, 1 = 그 안의 세부 단계 ...
 
 
-# 기록은 스레드마다 따로 둔다: 웹 서버에서 준비 작업 · 질문 답변 · 백그라운드 이미지 글자 읽기가
-# 서로 다른 스레드에서 동시에 돌아도 표가 섞이지 않게.
+# 기록은 스레드마다 따로 둔다: 웹 서버에서 준비 작업·질문 답변·백그라운드 이미지 글자 읽기가 서로 다른 스레드에서 동시에 돌아도 표가 섞이지 않게 한다.
 _local = threading.local()
 
 
