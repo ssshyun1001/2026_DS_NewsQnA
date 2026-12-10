@@ -190,7 +190,7 @@ python web.py                                       # http://127.0.0.1:8000
 │   ├── retrieval/     실험 B: 검색 (골든셋 · 유사도 확인)
 │   └── common.py · benchmark.py   공통 지표 · 속도 측정
 ├── tests/             오프라인 테스트
-└── docs/              개발 로그(PROGRESS.md) · 구조 설명(STRUCTURE.md) · 팀 상의 목록(DISCUSSION.md)
+└── docs/              개발 로그(PROGRESS.md) · DB 구조(DBstructure.md) · 팀 상의 목록(DISCUSSION.md)
 ```
 
 <details>
@@ -206,6 +206,7 @@ python web.py                                       # http://127.0.0.1:8000
 
 - 기간은 저장하지 않고 **발행일로 조회할 때** 정해서, 같은 topic을 기간만 바꿔 재사용합니다.
 - 시스템 판정과 사람이 붙인 정답을 따로 저장해 실험에서 바로 비교합니다.
+- 필드 · 인덱스 · 규칙은 [docs/DBstructure.md](docs/DBstructure.md)에 있습니다.
 
 </details>
 

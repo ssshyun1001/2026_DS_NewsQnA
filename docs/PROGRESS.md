@@ -1,7 +1,7 @@
 # QuPicT 개발 로그
 
 날짜별로 무엇을 바꿨고, 왜 바꿨고, 무엇을 확인했는지 쌓아 두는 기록입니다. **새 항목은 맨 위에 추가합니다.**
-설치 · 실행 방법과 프로젝트 소개는 [README](../README.md), 폴더 설계 · DB 저장 형태는 [STRUCTURE.md](STRUCTURE.md), 팀이 정해야 할 것은 [DISCUSSION.md](DISCUSSION.md)에 있습니다.
+설치 · 실행 방법과 프로젝트 소개는 [README](../README.md), DB 저장 형태는 [DBstructure.md](DBstructure.md), 팀이 정해야 할 것은 [DISCUSSION.md](DISCUSSION.md)에 있습니다.
 
 ---
 
@@ -20,7 +20,7 @@
 
 ### 남은 일
 
-- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, STRUCTURE 문서 정리, 버그 담당)
+- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, 버그 담당)
 - [ ] **불필요한 코드 정리**
   - 지운 것: `old/` · `check_old.py` · `tools/migrate_supabase_to_firestore.py`(11-27), `requirements.txt`의 `pyyaml` · `web.py` 안 쓰는 `when` 변수 · `db.close_pool()` · `ocr.uses_gpu()` · `db.save_image_description` · `db.save_chunks`(12-06), `concurrency.py` 주석 Firestore 기준으로 수정(12-06)
   - 결과 파일: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제. 나머지는 유지 (11-27 "코드 정리 목록" 2번 → 12-07부터 `docs/DISCUSSION.md` B-3에서 상의)
@@ -33,7 +33,7 @@
 
 ---
 
-## 2026-12-10: CLEANUP.md · STRUCTURE.md의 경과 기록을 이 로그로 합침
+## 2026-12-10: CLEANUP.md · STRUCTURE.md의 경과 기록을 이 로그로 합침, DBstructure.md
 
 - `docs/CLEANUP.md`(코드 정리 목록)의 내용을 2026-11-27 항목 아래 "코드 정리 목록"으로 옮기고 파일은 삭제 ([DISCUSSION.md](DISCUSSION.md) B-1)
 - CLEANUP.md를 가리키던 곳(이 로그의 "남은 일" · 12-06 제목, README `docs/` 설명, DISCUSSION B)을 고침
@@ -42,6 +42,12 @@
   - "DB 담당에게: 0단계에서 저장할 값" (PostgreSQL 시절 제안) → 2026-11-07 항목 "팀 공용 DB"
   - 예전 "검증 키워드" 자리를 의미 이름이 대신한다는 설명 → 2026-11-09 항목 "JSON 라벨링"
   - 제목의 "(실험 전까지)", "웹사이트와 실험은 나중에 추가합니다", "(2026-11-16에 없앰)" · "(2026-11-16 Supabase에서 옮김)" 같은 날짜 꼬리표 삭제 (해당 기록은 11-16 항목에 이미 있음)
+- **`docs/STRUCTURE.md` → `docs/DBstructure.md`** ([DISCUSSION.md](DISCUSSION.md) B-2)
+  - DB 구조 문서로만 남기고 `qupict/core/db.py` 기준(Firestore)으로 다시 씀: 연결 · 컬렉션 7개(`counters` · `topic_keys` 포함)의 필드 · 문서 id 규칙 · 인덱스 3개 · 검색이 DB를 쓰는 방법 · 정해 둔 규칙 · 한도
+  - GCP 콘솔(Firestore Studio)에서 컬렉션 7개의 문서를 하나씩 열어 필드 이름 · 형식이 `db.py`와 같은지, 인덱스 3개가 있는지 확인함 (다른 점 없음).
+    콘솔에서만 보이는 값(표준 버전 · 예약 백업 사용 안 함, 인덱스 항목 수 · 크기, `counters/topics.next = 73`)을 추가
+  - 폴더 구조와 "실행"(`run.py senses / collect / filter / index`, 지금은 없는 명령)은 README와 겹치거나 오래돼서 뺌
+  - README `docs/` 설명 · DB 설계 접기 부분, 이 로그 맨 위 안내를 새 파일 이름으로 고침
 
 ## 2026-12-07: 코드 검토, qupict · 실험 폴더 · 결과 파일 정리, 팀 상의 목록
 

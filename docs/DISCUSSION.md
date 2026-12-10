@@ -164,7 +164,7 @@
 
 결정: 1 (12-10). 내용은 PROGRESS.md 2026-11-27 항목의 "코드 정리 목록"으로 옮기고 CLEANUP.md는 삭제. PROGRESS · README에서 가리키던 곳도 고침
 
-### B-2. `docs/STRUCTURE.md` 지우기 · 고치기
+### B-2. `docs/STRUCTURE.md` 지우기 · 고치기 (12-10부터 `docs/DBstructure.md`)
 
 **상황**
 
@@ -189,9 +189,9 @@
 
 **정할 것**
 
-- [ ] 1 / 2 / 3
+- [x] 1 / 2 / 3
 
-결정:
+결정: 2 (12-10). `docs/DBstructure.md`로 이름을 바꾸고 `qupict/core/db.py` 기준 DB 구조(컬렉션 · 필드 · 인덱스 · 규칙)만 남김. 폴더 구조 · 실행은 README에 맡김
 
 ### B-3. 그 밖의 정리
 
