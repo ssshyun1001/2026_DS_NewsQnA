@@ -205,7 +205,7 @@
 
 | 위치 | 문제 | 고치는 방법 | 담당 |
 | --- | --- | --- | --- |
-| `qupict/prepare/filtering.py` `llm_verify` | LLM이 답하지 않은 기사를 `while True`로 **끝없이** 다시 묻는다. API 키 만료 · 게이트웨이 장애 · 모델이 계속 거부하는 기사가 있으면 준비가 영원히 멈추고, 같은 검색어를 준비하려는 다른 사용자도 같이 멈춘다 (`_topic_lock`) | 최대 회차(예: 5회)를 두고, 그래도 답이 없으면 '보류'로 처리 → **12-10 고침**: 다시 묻기 최대 25회, 넘으면 '무관'으로 판정 (`LLM_MAX_RETRIES`, 브랜치 `fix/llm-verify-retry-limit`) | |
+| `qupict/prepare/filtering.py` `llm_verify` | **(12-10 고침)** 고치기 전에는 LLM이 답하지 않은 기사를 `while True`로 **끝없이** 다시 물었다. API 키 만료 · 게이트웨이 장애 · 모델이 계속 거부하는 기사가 있으면 준비가 영원히 멈추고, 같은 검색어를 준비하려는 다른 사용자도 같이 멈췄다 (`_topic_lock`) | 처음 제안: 최대 회차(예: 5회), 넘으면 '보류' → **적용**: 다시 묻기 최대 25회(`LLM_MAX_RETRIES`), 넘으면 '무관'으로 판정 (근거 "LLM 응답 없음 (다시 묻기 25회 초과): 무관으로 처리", 실험 A `llm_cache.json`에는 저장하지 않음). 브랜치 `fix/llm-verify-retry-limit` | 고침 |
 | `qupict/answer/qa.py` `_CITE_RE` | 괄호 없는 "관련 **기사 3**건"도 기사 3 인용으로 센다. 이 값으로 출처 목록과 "DB 기사로 먼저 답할지"(`NotInDbYet`)를 정함 | 화면(`app.js` `citeHtml`)처럼 `(기사 N)` 괄호 형태만 찾기 | |
 | `web.py`, `qupict/answer/bm25.py` | 서버 메모리의 캐시가 지워지지 않고 계속 늘어남: `_candidates` · `_topic_locks` · `_query_locks` · `_recent_prepared` · BM25 `_cache`(topic마다 청크 본문 전체). 2GiB 서버에서 오래 켜 두면 메모리 부족 가능 | 크기 상한(LRU) 또는 오래된 것 지우기 | |
 | `web.py` → `run.py` | 웹 서버가 터미널 실행 파일(`run.py`)에서 `prepare_topic` 등을 가져다 씀 | 공용 함수를 `qupict/pipeline.py`로 옮기기 (동작은 그대로) | |
