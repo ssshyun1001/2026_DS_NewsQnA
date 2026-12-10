@@ -1,21 +1,11 @@
 """
-유사도 확인 도구: 기준값 없이 실제 유사도 보기
+질문 하나로 네 가지 검색 방식의 청크 유사도를 비교한다.
 
-왜 필요한가
-  질문 답변은 유사도가 기준값(RELEVANCE_SIMILARITY_THRESHOLD, 기본 0.5) 미만인 청크를 버린다.
-  그래서 답이 안 나왔을 때 "근거 기사가 아예 없었는지, 있었는데 기준값에 걸렸는지" 알 수 없다.
-  이 도구는 기준값을 끄고 청크 유사도를 그대로 보여 준다.
+검색할 때는 유사도 하한을 적용하지 않는다. 질문 세트 평가에서는 검색된 정답 근거 중
+가장 높은 유사도를 기준으로, 각 기준값을 통과하는 질문 수를 센다.
 
-  python evaluate.py sim --target 강남 "강남이 부른 OST 제목이 뭐야?"
-      질문 하나: 검색 방식(base · hyde · multi · both)마다 위쪽 청크와 유사도
-      (질문 세트에 있는 질문이면 정답 근거 기사에 ★ 표시)
-
-  python evaluate.py sim [--target 강남]
-      질문 세트(qa_set.csv, --qa로 다른 CSV) 전체: 질문마다 "정답 근거 기사 청크의 최고 유사도"
-      → 기준값 후보(0.40 / 0.45 / 0.50)마다 정답 근거가 살아남는 질문 수 (회의에서 기준값 정할 때)
-
-비용: 질문 1개당 LLM 2번(HyDE 1 + Multi-Query 1) + 임베딩. 검색 방식 4가지가 같은 결과를 나눠 쓴다.
-DB는 읽기만 한다.
+    python evaluate.py sim --target 강남 "강남이 부른 OST 제목이 뭐야?"
+    python evaluate.py sim --target 강남
 """
 from __future__ import annotations
 
@@ -40,7 +30,7 @@ VARIANT_NAMES = {
     "both": "HyDE + Multi-Query (실제 서비스 설정)",
 }
 THRESHOLD_CANDIDATES = (0.40, 0.45, 0.50)
-PER_VECTOR = 30       # 검색 문장 하나당 가져올 청크 수 (정답 근거가 아래쪽에 있어도 찾게 넉넉히)
+PER_VECTOR = 30       # 검색 문장 하나당 가져올 청크 수
 SHOW_CHUNKS = 10      # 질문 하나 볼 때 방식마다 보여 줄 청크 수
 
 
@@ -49,8 +39,7 @@ SHOW_CHUNKS = 10      # 질문 하나 볼 때 방식마다 보여 줄 청크 수
 # ---------------------------------------------------------------------------
 
 def variant_texts(question: str, selected: SelectedSense) -> dict[str, list[str]]:
-    """검색 방식별 검색 문장. HyDE·변형 질문은 한 번만 만들어 네 방식이 나눠 쓴다.
-    (retrieval.build_search_texts와 같은 문장을 만든다)"""
+    """검색 방식별 검색 문장. HyDE·변형 질문은 한 번만 만들어 네 방식이 나눠 쓴다."""
     context = topic_context(selected)
     hyde = _build_search_text(question, context, use_hyde=True)   # 실패하면 질문 그대로
     extra = _generate_query_variants(question, context)            # 실패하면 []
