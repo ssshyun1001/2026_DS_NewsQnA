@@ -60,7 +60,7 @@
 | ① 의미 구분 | 의미 후보 1~3개 + 정의 · 별칭 · 연관어 생성. **고르지 않은 의미의 연관어는 배제어**로 사용. 후보는 DB에 저장해 같은 검색어엔 같은 결과가 나오며 많이 활용된 순으로 최대 3개의 의미를 제공. | LLM, Firestore |
 | ② 뉴스 수집 | 별칭 · 연관어로 검색어 여러 개를 만들어 동시 검색. 기사 64건 동시 다운로드, 본문 해석은 여러 프로세스로 병렬 처리. **이미 저장된 기사는 재사용**                             | 네이버 뉴스 API, BeautifulSoup, asyncio |
 | ③ 필터링 | 비슷한 기사는 대표 하나로 묶음 → 규칙 점수로 분명한 무관 제거 → LLM이 8건씩 묶어 판정. 중복 기사는 대표 기사 판정을 그대로 사용                                       | 임베딩 · 형태소 분석, LLM |
-| ④ 멀티모달 처리 | 본문 청크 + 사진 속 글자를 1536차원 벡터로 저장                                                                                       | EasyOCR, text-embedding-3-small, Firestore 벡터 검색 |
+| ④ 멀티모달 처리 | 본문 청크 + 사진 속 글자를 1536차원 벡터로 저장                                                                                       | EasyOCR · Cloud Vision API, text-embedding-3-small, Firestore 벡터 검색 |
 | ⑤ 이슈 브리핑 | 묶인 기사가 많은 이슈 5건을 **기사 속 문장 그대로** 요약 (LLM 없음, 왜곡 없음)                                                                  | Kiwi 형태소 분석 |
 | ⑥ 질의응답 | 벡터 검색(의미) + BM25(인물명 · 기업명 등 핵심 단어)를 **RRF로 합침** → 답변에 제목 · 원문 링크                                                    | Hybrid Search, gemini-3.5-flash-lite |
 
@@ -160,6 +160,7 @@ python web.py                                       # http://127.0.0.1:8000
 | `FIRESTORE_PROJECT` | GCP 프로젝트 id (`qupict`). 비우면 DB 없이 메모리 버전        |
 | `RELEVANCE_SIMILARITY_THRESHOLD` | 답변 근거 최소 유사도 (기본 0.5)                           |
 | `IMAGE_TEXT` | 사진 처리: `ocr`(기본) / `vlm`(LLM 설명) / `off`        |
+| `OCR_ENGINE` | OCR 엔진: `easyocr`(기본, 비용 0) / `vision`(Google Cloud Vision API, 월 1,000장 무료 뒤 유료) |
 | `DEDUP_BY`, `DEDUP_RULE`, `DEDUP_*_THRESHOLD` | 중복 제거 기준 · 규칙 · 임계값                             |
 | `LLM_TIMEOUT_SECONDS`, `EMBED_TIMEOUT_SECONDS` | 요청 최대 대기 시간 (기본 15초)                            |
 
@@ -190,7 +191,7 @@ python web.py                                       # http://127.0.0.1:8000
 │   │   ├── collect.py         ② 뉴스 수집 (네이버 검색 + 본문 · 이미지 크롤링)
 │   │   ├── filtering.py       ③ 중복 제거 · 규칙 필터 · LLM 판정
 │   │   ├── indexing.py        ④ 청크 · 임베딩 · 이미지 글
-│   │   ├── ocr.py             ④ 사진 속 글자 읽기 (EasyOCR)
+│   │   ├── ocr.py             ④ 사진 속 글자 읽기 (EasyOCR 또는 Cloud Vision API)
 │   │   └── hot.py             ⑤ 이슈 브리핑 (많이 보도된 기사 Top 5)
 │   ├── answer/            질문 답변 ⑥
 │   │   ├── retrieval.py       하이브리드 검색 (벡터 + BM25)

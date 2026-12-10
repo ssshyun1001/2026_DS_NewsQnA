@@ -174,13 +174,13 @@ IMAGE_TEXT_NAMES = {"ocr": "이미지 속 글자 읽기(OCR)", "vlm": "이미지
 
 def image_text_mode() -> str | None:
     """준비 완료 뒤 할 이미지 → 글 방법 ("ocr" / "vlm"). 하지 않으면 None.
-    설정은 IMAGE_TEXT (qupict/core/config.py). OCR인데 easyocr가 설치되어 있지 않으면 하지 않는다."""
+    설정은 IMAGE_TEXT (qupict/core/config.py). OCR인데 고른 엔진(OCR_ENGINE)의 라이브러리가 없으면 하지 않는다."""
     mode = settings.image_text
     if mode not in IMAGE_TEXT_NAMES:
         return None
     if mode == "ocr":
-        import importlib.util
-        if importlib.util.find_spec("easyocr") is None:
+        from qupict.prepare import ocr
+        if not ocr.is_available():
             return None
     return mode
 

@@ -71,12 +71,16 @@ class Settings:
     #   근거가 하나도 안 남으면 답변은 "관련 뉴스를 찾지 못했습니다"로 끝난다.
     relevance_similarity_threshold: float = _get_float("RELEVANCE_SIMILARITY_THRESHOLD", 0.50)
     # 서비스(run.py · web.py)에서 기사 이미지를 글로 바꾸는 방법. 기본: "ocr"
-    #   "ocr" = EasyOCR로 이미지 속 글자 읽기 (LLM 비용 0, "준비 완료" 뒤 백그라운드에서 → 준비 시간에 영향 없음)
+    #   "ocr" = 이미지 속 글자 읽기 (LLM 비용 0, "준비 완료" 뒤 백그라운드에서 → 준비 시간에 영향 없음). 엔진은 OCR_ENGINE
     #   "vlm" = LLM이 이미지 설명 (준비 시간에 포함되어 기사 100건 기준 1분 정도 늘어난다)
     #   "off" = 새로 만들지 않음. 어느 쪽이든 이미 만들어 둔 이미지 글은 청크에 그대로 들어간다.
     #   옛 설정 DESCRIBE_IMAGES=1은 "vlm"으로 읽는다. (admin.py index-all은 이 설정과 상관없이 --no-images로 정한다)
     image_text: str = (os.getenv("IMAGE_TEXT")
                        or ("vlm" if os.getenv("DESCRIBE_IMAGES") == "1" else "ocr")).strip().lower()
+    # IMAGE_TEXT=ocr일 때 글자를 읽는 엔진 (qupict/prepare/ocr.py). 기본: "easyocr"
+    #   "easyocr" = 이 PC에서 직접 (비용 0, CPU만이면 느리고 메모리 약 1.7GB → 배포 서버에는 맞지 않음)
+    #   "vision"  = Google Cloud Vision API (서버 부담 거의 없음, 월 1,000장 무료 뒤 유료. GCP에서 API를 켜야 함)
+    ocr_engine: str = os.getenv("OCR_ENGINE", "easyocr").strip().lower()
 
     @property
     def has_db(self) -> bool:

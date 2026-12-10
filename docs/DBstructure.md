@@ -86,7 +86,7 @@ query_senses ──sense_id──> topics <──topic_id── article_topics �
 | --- | --- |
 | `position` · `url` · `caption` | 기사 안 순서 · 주소 · 캡션 |
 | `llm_description` | 이미지 속 글. VLM 설명 또는 OCR 글자 (빈 글자도 "처리함"으로 저장) |
-| `described_model` · `described_at` | 만든 방법 (`easyocr`면 OCR, 그 밖은 VLM 모델 이름) · 시각 |
+| `described_model` · `described_at` | 만든 방법 (`easyocr` · `google-vision`이면 OCR, 그 밖은 VLM 모델 이름) · 시각 |
 
 ### `article_topics`: topic별 판정
 
