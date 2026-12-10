@@ -1,31 +1,8 @@
-/* ===========================================================================
-   QuPicT 뉴스 Q&A: 화면 동작 (web/index.html이 불러 쓴다)
-
-   서버(web.py)가 이 파일을 /static/app.js 주소로 내보낸다.
-   index.html의 맨 아래에서 불러오므로, 이 파일이 실행될 때는 화면의 칸 · 버튼이 이미 다 만들어져 있다.
-
-   화면 흐름 (카드 번호 = index.html의 카드)
-     1) 검색어 + 기간 → [의미 찾기]           POST /api/senses       의미 후보 받기
-     2) 의미 고르기 → [이 의미로 뉴스 모으기]  POST /api/prepare      준비 작업 시작 (서버 백그라운드)
-     3) 진행 상황                              GET  /api/jobs/{id}    몇 초마다 확인해서 로그 · 상태 갱신
-     ★) 많이 보도된 기사 Top 5                 (3의 응답에 같이 옴)   준비 완료 뒤 채움
-     4) 질문 → [질문]                          POST /api/ask/stream   답변을 만들어지는 대로 한 줄씩 받기
-
-   준비하는 동안에도 질문을 적을 수 있다. 적어 둔 질문은 답할 수 있게 되면 적은 순서대로 하나씩 답한다
-   (아래 state.ready · state.fresh · state.chain).
-     - DB에 예전에 저장한 기사가 있으면 준비 중에도 그 기사로 먼저 답한다 (답변 위에 "언제 저장된 기사인지" 표시)
-     - 없으면 새 기사를 모아 저장한 뒤에 답한다. 먼저 답하는 중에 근거가 없는 질문도 저장이 끝난 뒤에 답한다
-
-   주의: index.html의 id(f-query, b-sense, s-job …)를 이 파일이 찾아 쓴다.
-         index.html에서 id를 지우거나 바꾸면 이 파일도 같이 고쳐야 한다.
-   =========================================================================== */
-
 
 /* ---------------------------------------------------------------------------
    0. 공통 도구 · 화면 상태
    --------------------------------------------------------------------------- */
 
-// id로 화면 요소 찾기: $("query") = document.getElementById("query")
 const $ = (id) => document.getElementById(id);
 
 // 화면 상태 (페이지 하나에 하나)
@@ -36,10 +13,10 @@ const $ = (id) => document.getElementById(id);
 //             없으면 3번 과정이 모두 끝난 뒤에 풀린다. 준비 중에 적은 질문은 이것을 기다렸다가 보낸다
 //   fresh     3번 과정(수집 · 필터링 · 인덱싱 · 이미지 글자 읽기)이 모두 끝나 새 기사까지 들어가면 풀리는 약속.
 //             먼저 답하는 중에 "DB에 근거 없음"이 온 질문은 이것을 기다렸다가 다시 묻는다
-//   chain     질문을 적은 순서대로 하나씩 답하게 잇는 줄 (앞 질문의 답이 끝나야 다음 질문을 보낸다)
+//   chain     질문을 입력 순서대로 하나씩 보낸다. 새 기사를 기다리는 질문은 나중에 다시 보낸다.
 const state = { query: "", sessionId: null, jobId: null, ready: null, fresh: null, chain: Promise.resolve() };
 
-// 약속(Promise) 하나 만들기: resolve(값)을 부르면 기다리던 쪽이 이어서 돌고, reject(오류)를 부르면 실패한다
+// 외부에서 resolve와 reject를 호출할 수 있는 Promise를 만든다
 function deferred() {
   let resolve, reject;
   const p = new Promise((res, rej) => { resolve = res; reject = rej; });
@@ -48,8 +25,7 @@ function deferred() {
   return p;
 }
 
-// 새 준비를 시작할 때마다 ready · fresh(약속)와 chain(질문 줄)을 새로 만든다.
-// ready.resolve(세션 id)를 부르면 기다리던 질문들이 나가고, reject(오류)를 부르면 "답할 수 없습니다"가 뜬다.
+// 새 준비를 시작할 때마다 대기 상태와 질문 대기열을 초기화한다.
 function newReady() {
   state.ready = deferred();
   state.fresh = deferred();
@@ -57,14 +33,13 @@ function newReady() {
   state.sessionId = null;
 }
 
-// 준비가 실패하면: 아직 답하지 못한 질문에 "답할 수 없습니다"를 띄운다 (먼저 답하던 중이었으면 그 질문들만)
+// 준비가 실패하면 아직 ready나 fresh를 기다리는 질문에 오류를 전달한다.
 function failReady(err) {
   state.ready.reject(err);
   state.fresh.reject(err);
 }
 
-// 서버 API 부르기. body를 주면 POST(JSON), 안 주면 GET.
-// 서버가 오류(4xx · 5xx)를 돌려주면 서버의 오류 문구(detail)로 예외를 던진다 → 부른 쪽에서 화면에 보여 준다.
+// 요청 본문이 있으면 JSON으로 POST하고, 없으면 GET한다. 실패하면 서버 오류 메시지를 전달한다.
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -77,36 +52,31 @@ async function api(path, body) {
   return data;
 }
 
-// 글자를 HTML에 넣기 전에 특수문자(< > & " ')를 바꾼다.
-// 기사 제목 · 답변처럼 서버에서 온 글을 innerHTML로 넣을 때 꼭 거친다 (제목 속 "<"가 태그로 해석되지 않게)
+// 서버에서 받은 텍스트를 HTML에 넣기 전에 특수문자를 이스케이프한다.
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// 상태 줄 바꾸기: busy = 도는 동그라미 + 글, setStatus = 글만 (kind: "ok" 초록 / "err" 빨강 / "" 기본)
+// busy는 로딩 표시와 문구를, setStatus는 상태 문구만 보여 준다.
 const busy = (el, text) => { el.className = "status"; el.innerHTML = `<span class="spinner"></span> ${esc(text)}`; };
 const setStatus = (el, text, kind = "") => { el.className = "status " + kind; el.textContent = text; };
 
-// 지금 작업 · 질문 세션을 서버 메모리에서 지워 달라고 알린다 (POST /api/leave).
-// 페이지를 나갈 때와, 새 검색어 · 새 준비로 바꿔서 이전 것을 더 쓰지 않을 때 부른다.
-// sendBeacon: 페이지가 닫히는 중에도 끝까지 보내 주는 방법 (fetch는 페이지가 닫히면 끊길 수 있다).
-// DB에 모은 기사는 지우지 않는다 → 다음에 같은 검색어를 찾으면 빨리 준비된다.
+// 페이지를 떠나거나 새 검색·준비를 시작하면 서버에 이전 작업과 세션을 해제를 요청한다.
+// 수집한 기사는 DB에 남는다.
 function release() {
   if (!state.jobId && !state.sessionId) return;
   const body = JSON.stringify({ job_id: state.jobId || "", session_id: state.sessionId || "" });
   navigator.sendBeacon("/api/leave", new Blob([body], { type: "application/json" }));
   state.jobId = null; state.sessionId = null;
 }
-// 탭을 닫거나 · 다른 주소로 가거나 · 새로고침할 때 (pagehide). 다른 탭으로 잠깐 옮기는 것은 나간 것이 아니다
 window.addEventListener("pagehide", release);
 
-// 페이지를 열면 바로: 서버가 쓰는 LLM 모델 이름을 제목 아래에 보여 준다 (실패해도 화면은 그대로)
+// 페이지를 열면 서버의 LLM 모델 이름을 표시
 api("/api/info").then(i => {
   $("info").textContent = `LLM 모델: ${i.chat_model}`;
-  // "DB 없이 메모리에서" 체크박스는 화면에서 뺐다. DB가 없으면 서버가 알아서 메모리 버전으로 돌린다 (web.py)
 }).catch(() => {});
 
 
 /* ---------------------------------------------------------------------------
-   1. 검색어 → 의미 후보  ([의미 찾기] 버튼, 1번 카드)
+   1. 검색어 → 의미 후보 찾기
    --------------------------------------------------------------------------- */
 
 $("f-query").addEventListener("submit", async (e) => {
@@ -115,7 +85,7 @@ $("f-query").addEventListener("submit", async (e) => {
   if (!query) return;
   release();                          // 이전 검색어의 작업 · 대화는 서버에서 지운다 (jobId도 비워서 확인을 멈춘다)
   state.query = query; state.sessionId = null; state.jobId = null;
-  // 아래 카드(2 · 3 · ★ · 4)는 새 검색어로 다시 시작하므로 모두 숨긴다
+  // 새 검색을 시작하면 이전 결과 카드를 숨긴다.
   ["c-sense", "c-job", "c-hot", "c-qa"].forEach(id => $(id).classList.add("hidden"));
   $("b-query").disabled = true;       // 기다리는 동안 버튼을 두 번 누르지 않게
   busy($("s-query"), "의미 후보를 찾는 중…");
@@ -128,9 +98,7 @@ $("f-query").addEventListener("submit", async (e) => {
   } finally { $("b-query").disabled = false; }
 });
 
-// 의미 후보를 2번 카드에 라디오 버튼으로 보여 준다.
-// r = { query, source, senses: [{ name, definition, aliases, related_terms }] }
-// 맨 아래에 항상 "기타 (직접 입력)"을 붙인다. 후보가 없으면 그것이 미리 골라져 있다.
+// 첫 번째 의미 후보를 기본으로 선택한다. 후보가 없으면 '기타'를 선택한다.
 function renderSenses(r) {
   $("sense-src").textContent = r.senses.length
     ? (r.senses.length === 1 ? "후보가 하나라 미리 골라 두었습니다." : "")
@@ -144,7 +112,7 @@ function renderSenses(r) {
   items.push(`<label class="sense"><input type="radio" name="sense" value="custom" ${r.senses.length ? "" : "checked"}>
       <span class="name">기타 (직접 입력)</span></label>`);
   $("senses").innerHTML = items.join("");
-  // "기타"를 골랐을 때만 설명 입력칸(custom-box)을 보인다. 라디오를 바꿀 때마다 다시 확인한다
+  // "기타"를 선택했을 때만 설명 입력칸을 표시한다.
   const sync = () => $("custom-box").classList.toggle("hidden",
     document.querySelector("input[name=sense]:checked")?.value !== "custom");
   $("senses").querySelectorAll("input").forEach(el => el.addEventListener("change", sync));
@@ -159,7 +127,7 @@ function renderSenses(r) {
 
 $("f-sense").addEventListener("submit", async (e) => {
   e.preventDefault();
-  // 고른 라디오의 값: 후보 번호("0", "1", …) 또는 "custom"(직접 입력)
+  // 선택값은 후보 번호 또는 직접 입력을 뜻하는 "custom"이다.
   const v = document.querySelector("input[name=sense]:checked")?.value;
   const body = {
     query: state.query, period_days: Number($("days").value), max_articles: Number($("maxn").value),
@@ -178,7 +146,7 @@ $("f-sense").addEventListener("submit", async (e) => {
   $("qa-label").textContent = "";
   $("qa-note").textContent = "DB에 저장된 기사가 있는지 확인하는 중… 질문은 지금 적어 두어도 됩니다.";
   $("c-qa").classList.remove("hidden");
-  // 많이 보도된 기사 카드도 질문 칸처럼 미리 연다. 내용은 준비가 끝난 뒤 채운다 (renderHot)
+  // 많이 보도된 기사 카드는 먼저 열고, 준비가 끝나면 결과를 채운다.
   $("hot").innerHTML = `<div class="muted">⏳ 뉴스 준비가 끝나면 같은 내용을 다룬 기사가 많은 순서로 보여 드립니다.</div>`;
   $("c-hot").classList.remove("hidden");
   try {
@@ -194,7 +162,6 @@ $("f-sense").addEventListener("submit", async (e) => {
   }
 });
 
-// 뉴스 준비가 실패하면 미리 열어 둔 많이 보도된 기사 카드에도 알린다
 function hotFailed() {
   $("hot").innerHTML = `<div class="status err">뉴스 준비에 실패해 보여 드릴 기사가 없습니다.</div>`;
 }
@@ -204,26 +171,19 @@ function hotFailed() {
    3. 진행 상황 확인  (3번 카드, 서버의 준비 작업을 몇 초마다 확인)
    --------------------------------------------------------------------------- */
 
-// 서버 응답 j = { status, logs, session_id, label, error, elapsed, images, hot, hot_articles, db_articles, basis, db_collected }
-//   status   "running"(준비 중) / "done"(완료) / "error"(실패)
-//   session_id  질문을 받을 수 있게 되면 채워진다: DB에 저장된 기사가 있으면 준비 중에, 없으면 3번 과정이 모두 끝난 뒤
-//   db_articles 준비 전에 DB에 있던 질문 가능 기사 수 (null 확인 중, 0 없음 → 새 기사를 저장한 뒤에 답함)
-//   basis    세션의 답변 기준: stage "db"(저장해 둔 기사로 먼저 답하는 중) / "fresh"(새 기사까지 모두 들어감)
-//   db_collected  먼저 답할 때 쓰는 기사를 마지막으로 수집한 날짜 ("11월 16일", 모르면 "")
-//   images   준비 완료 뒤 이미지 속 글자 읽기(OCR): "" 안 함 / "running" / "done"
-//   hot      준비 완료 뒤 많이 보도된 기사 정리: "" / "running" / "done" / "error"
-// 다시 확인하는 간격: 준비 중 1.5초, Top 5 정리 중 1초, 이미지 읽는 중 · 새 기사 반영 전 3초. 모두 끝나면 멈춘다.
+// session_id가 생기면 질문을 보낼 수 있다.
+// DB 모드에서는 basis.stage가 "fresh"가 되면 새 기사까지 반영된 상태다.
 async function poll(jobId) {
   if (jobId !== state.jobId) return;          // 새 검색어·새 준비를 시작했으면 이전 작업은 더 보지 않는다
   try {
     const j = await api(`/api/jobs/${jobId}`);
     if (jobId !== state.jobId) return;        // 기다리는 사이에 새 작업이 시작된 경우
     $("log").textContent = j.logs.join("\n");
-    $("log").scrollTop = $("log").scrollHeight; // 로그는 항상 맨 아래(최신)가 보이게
+    $("log").scrollTop = $("log").scrollHeight; // 로그는 항상 최신이 보이게
     const early = j.basis && j.basis.stage === "db";   // DB에 저장해 둔 기사로 먼저 답하는 중
-    // 새 기사까지 모두 들어감 (메모리 버전은 basis가 없어서, 세션이 열리면 바로 이 상태)
+    // 메모리 모드는 basis가 없으므로 세션이 열리면 새 기사 준비가 끝난 것으로 본다.
     const fresh = j.basis ? j.basis.stage === "fresh" : !!j.session_id;
-    // 질문을 받을 수 있게 되면 한 번만: 미리 적어 둔 질문이 이제 차례로 나간다
+    // 세션이 처음 열리면 대기 중인 질문 처리를 시작한다.
     if (j.session_id && state.sessionId !== j.session_id) {
       state.sessionId = j.session_id;
       $("qa-label").textContent = j.label;
@@ -280,9 +240,7 @@ async function poll(jobId) {
    ★. 많이 보도된 기사 Top 5  (3번과 4번 카드 사이)
    --------------------------------------------------------------------------- */
 
-// 중복이 많이 묶인 기사 순으로 제목(원문 링크) · 한 줄 요약 · 언론사 · 날짜 · 비슷한 기사 수.
-// 한 줄 요약은 LLM이 쓴 글이 아니라, 묶인 기사들이 공통으로 쓴 기사 속 문장 그대로다 (qupict/prepare/hot.py). 없으면 줄을 뺀다.
-// j.hot_articles = [{ title, link, press, pub_date, duplicates, summary, similar: [{ title, link, press, pub_date }] }]
+// 중복 보도가 많은 기사부터 표시한다. 요약은 묶인 기사들의 공통 문장을 사용한다.
 function renderHot(j) {
   $("c-hot").classList.remove("hidden");
   if (j.hot === "running") {
@@ -301,9 +259,7 @@ function renderHot(j) {
   }
 }
 
-// "비슷한 기사 N건 ▸"을 누르면 묶인 기사들이 펼쳐진다 (최신순, 기사마다 원문이 새 탭에서 열림).
-// <details>/<summary>를 써서 열고 닫는 동작은 브라우저가 해 준다 (모양은 style.css의 7번).
-// 목록을 못 받았으면(예전 서버 · 메모리 버전에서 본문을 모르는 기사) 글자만 보여 준다.
+// 비슷한 기사 목록은 펼쳐 볼 수 있다. 목록이 없으면 건수만 표시한다.
 function similarToggle(h) {
   const label = `<span class="dup">비슷한 기사 ${h.duplicates}건</span>`;
   const items = h.similar || [];
@@ -318,7 +274,6 @@ function similarToggle(h) {
    4. 질문 · 답변  ([질문] 버튼, 4번 카드)
    --------------------------------------------------------------------------- */
 
-// 적은 순서대로 하나씩 (준비 중이면 준비가 끝날 때까지 기다렸다가)
 $("f-ask").addEventListener("submit", (e) => {
   e.preventDefault();
   const question = $("question").value.trim();
@@ -328,8 +283,7 @@ $("f-ask").addEventListener("submit", (e) => {
   $("question").focus();                      // 바로 다음 질문을 적을 수 있게
 });
 
-// 질문을 대화창에 올리고 차례 줄(chain)에 넣는다. 아직 질문을 받을 수 없으면 받을 수 있을 때까지 기다렸다가 답한다.
-// q = 질문 말풍선, a = 답변 말풍선 (처음엔 "기다리는 중", 답이 오면 그 자리에 채운다)
+// 질문과 답변 말풍선을 추가하고, 질문을 대기열에 넣는다.
 function enqueueQuestion(question) {
   const q = document.createElement("div"); q.className = "q"; q.textContent = question;
   const a = document.createElement("div"); a.className = "a waiting";
@@ -337,7 +291,7 @@ function enqueueQuestion(question) {
                                 : `⏳ 답할 수 있게 되면 차례로 답합니다.`;
   $("chat").append(q, a);
   a.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  // 이 질문이 기다릴 약속은 "질문을 적은 때"의 것이다 (그 사이 새 준비를 시작해도 섞이지 않게)
+  // 새 준비 작업과 섞이지 않도록 질문을 입력한 시점의 ready와 fresh를 보관한다.
   const ready = state.ready, fresh = state.fresh;
   state.chain = state.chain.then(async () => {
     let sessionId;
@@ -352,8 +306,7 @@ function cannotAnswer(a, err) {
   a.innerHTML = `<span class="status err">답할 수 없습니다: ${esc(err.message)}</span>`;
 }
 
-// 먼저 답하는 중에 "DB에 저장된 기사에 근거 없음"이 온 질문: 새 기사까지 저장되면(fresh) 다시 묻는다.
-// 그동안 다른 질문은 막지 않는다 (차례 줄에서 빠져 있다가, 그때 줄 끝에 다시 선다)
+// 기존 기사에 근거가 없으면 다른 질문을 먼저 처리하고, 새 기사 반영 후 이 질문을 대기열 끝에 다시 넣는다.
 function holdUntilFresh(fresh, sessionId, question, a) {
   fresh.then(() => {
     if (fresh !== state.fresh) return;          // 그 사이 새 준비를 시작했다 → 이전 질문은 버린다
@@ -361,24 +314,17 @@ function holdUntilFresh(fresh, sessionId, question, a) {
   }, (err) => cannotAnswer(a, err));
 }
 
-// 답변 속 "(기사 1)" "(기사 1, 3)" 표시를 강조색으로 (출처 번호와 맞춰 보기 쉽게)
+// 답변 속 기사 번호를 강조해 출처 목록과 대조하기 쉽게 한다.
 const citeHtml = (text) => esc(text).replace(/\(기사\s*\d+(?:\s*,\s*\d+)*\)/g, m => `<span class="cite">${m}</span>`);
 
-// 답변 맨 위에 붙는 "언제 저장된 기사를 참고한 답변인지" 한 줄 (서버의 web.Basis.payload).
-// db = 예전에 DB에 저장해 둔 기사로 먼저 답한 것 (노란 막대), fresh = 이번에 새로 모은 기사까지 참고한 것 (남색 막대)
-// 그림 문자(이모지)는 쓰지 않는다: 글꼴에 따라 네모로 깨져 보였다
+// 답변 위에 기존 DB 기사 기준인지, 새 기사까지 반영한 답변인지 표시한다.
 function basisHtml(b) {
   if (!b || !b.note) return "";
   return `<div class="basis ${b.stage === "db" ? "db" : "fresh"}">${esc(b.note)}</div>`;
 }
 
-// 답변을 만들어지는 대로 받는다 (/api/ask/stream: 한 줄에 JSON 하나).
-// 서버가 보내는 줄 종류
-//   {"type": "basis", "stage", "note"} 맨 처음: 어느 때 저장된 기사를 참고하는지 → 답변 위에 작게 보여 준다
-//   {"type": "token", "text": "…"}   답변 글 조각 → 이어 붙여 바로 보여 준다 (끝에 깜빡이는 커서)
-//   {"type": "done", "answer", "sources", "unused", "basis"}   완성본 → 답변 전체 + 출처 목록으로 바꾼다
-//   {"type": "wait", "message"}      먼저 답하는 중인데 DB에 근거가 없음 → "wait"를 돌려준다 (새 기사 저장 뒤 다시 묻기)
-//   {"type": "error", "message"}     실패 → 빨간 글로 보여 준다
+// 답변 스트림은 한 줄에 JSON 이벤트 하나를 보낸다.
+// wait는 새 기사 반영 후 같은 질문을 다시 보내라는 뜻이다.
 async function askStream(sessionId, question, a) {
   a.className = "a waiting";
   a.innerHTML = `<span class="spinner"></span> 근거를 찾고 답변을 만드는 중…`;
@@ -393,7 +339,7 @@ async function askStream(sessionId, question, a) {
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
-    // buf: 아직 줄바꿈이 안 온 조각 (네트워크로 오는 덩어리가 줄 단위로 끊겨 오지 않으므로 모아 둔다)
+    // 네트워크 조각이 JSON 한 줄 중간에서 끊길 수 있어 줄바꿈까지 버퍼에 모은다.
     let buf = "", text = "", top = "", finished = false;
     while (!finished) {
       const { value, done } = await reader.read();
@@ -430,8 +376,7 @@ async function askStream(sessionId, question, a) {
   }
 }
 
-// 답변 아래 출처 목록. r.sources = [{ n, title, link, press, pub_date, kind }] (n = 답변 속 "기사 n" 번호)
-// r.unused = 검색은 됐지만 답변에 인용되지 않아 뺀 기사 수
+// n은 답변에 표시된 기사 번호, unused는 검색됐지만 인용되지 않은 기사 수
 function renderSources(r) {
   if (!r.sources.length) return `<div class="srcs muted">출처: 관련성 있는 기사를 찾지 못해 이번 답변에는 뉴스 출처가 없습니다.</div>`;
   const li = r.sources.map(s => `<li>[${s.n}] <a href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.title)}</a>
