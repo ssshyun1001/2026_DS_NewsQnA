@@ -85,7 +85,7 @@ class FilterOutcome:
     """필터링 결과 한 묶음."""
     duplicates: dict[str, str] = field(default_factory=dict)  # {중복 기사 link: 대표 기사 link}
     verdicts: list[Verdict] = field(default_factory=list)
-    unjudged: list[str] = field(default_factory=list)          # LLM이 답하지 못한 기사 link
+    unjudged: list[str] = field(default_factory=list)          # LLM이 끝내 답하지 않아 '무관'으로 처리한 기사 link
 
     def links_with(self, *statuses: str) -> set[str]:
         return {v.link for v in self.verdicts if v.status in statuses}
@@ -94,7 +94,7 @@ class FilterOutcome:
         count = lambda stage, status: sum(1 for v in self.verdicts if v.stage == stage and v.status == status)
         return (f"중복 {len(self.duplicates)}건 | 규칙 무관 {count('rule', '무관')}건 | "
                 f"LLM 관련 {count('llm', '관련')} · 무관 {count('llm', '무관')} · 보류 {count('llm', '보류')}건"
-                + (f" | 판정 못 함 {len(self.unjudged)}건" if self.unjudged else ""))
+                + (f" (그중 LLM 무응답으로 무관 처리 {len(self.unjudged)}건)" if self.unjudged else ""))
 
 
 # ---------------------------------------------------------------------------
@@ -512,21 +512,25 @@ def _articles_block(articles: list[Article]) -> str:
     )
 
 
-# LLM이 답하지 않은 기사(요청 실패 · 응답에서 빠진 번호)는 답할 때까지 계속 다시 묻는다 (횟수 제한 없음).
+# LLM이 답하지 않은 기사(요청 실패 · 응답에서 빠진 번호)는 최대 LLM_MAX_RETRIES회까지 다시 묻는다.
 # 다시 물을 때는 기사 1건씩 따로 보낸다 (묶음이 작을수록 빠뜨리지 않는다).
-# 판정은 항상 LLM이 관련 / 무관 중에서 직접 고른다. 코드가 대신 채워 넣지 않고, 판정 없이 남기지도 않는다.
-# 주의: 게이트웨이가 계속 멈춰 있으면 판정 단계도 그동안 끝나지 않고 기다린다.
+# 그래도 답이 없으면 '무관'으로 판정한다. 답을 못 받은 기사를 질문 근거로 쓰지 않는 쪽이 안전하고,
+# 판정 없이 남기면 다음 준비 때 다시 판정 대상이 되어 같은 대기가 반복되기 때문이다.
+# (횟수 제한이 없으면 API 키 만료 · 게이트웨이 장애 때 준비가 끝나지 않고, 같은 검색어를 준비하는 다른 사용자도 같이 멈춘다)
+LLM_MAX_RETRIES = 25                   # 다시 묻는 최대 회차. 넘으면 남은 기사는 '무관'
 LLM_RETRY_WAIT_SECONDS = 1.0           # n번째 다시 묻기 전에 n × 이 값만큼 쉰다 (게이트웨이가 잠깐 막혔을 때 대비)
-LLM_RETRY_WAIT_MAX_SECONDS = 30.0      # 쉬는 시간의 상한 (이 이상 늘리지 않고 이 간격으로 계속 묻는다)
+LLM_RETRY_WAIT_MAX_SECONDS = 30.0      # 쉬는 시간의 상한
+GAVE_UP_REASON = f"LLM 응답 없음 (다시 묻기 {LLM_MAX_RETRIES}회 초과): 무관으로 처리"
 
 
 async def llm_verify(articles: list[Article], selected: SelectedSense) -> tuple[list[Verdict], list[str]]:
-    """LLM으로 관련 / 무관을 판정한다 (보류 없음). (판정 목록, 판정 못 한 기사 link 목록: 항상 비어 있음)
+    """LLM으로 관련 / 무관을 판정한다 (보류 없음). (판정 목록, LLM이 끝내 답하지 않은 기사 link 목록)
 
-    모든 기사를 LLM이 직접 판정할 때까지 묻는다:
       1) LLM_BATCH_SIZE건씩 묶어 판정
-      2) 답이 없던 기사는 1건씩 따로 다시 묻는다. 답이 나올 때까지 계속 (회차마다 조금씩 더 쉬고, 최대 30초 간격)
-    두 번째 돌려주는 값(판정 못 한 기사)은 예전 호출 코드와 맞추려고 남겨 둔 것으로, 항상 빈 목록이다.
+      2) 답이 없던 기사는 1건씩 따로 다시 묻는다. 최대 LLM_MAX_RETRIES회 (회차마다 조금씩 더 쉬고, 최대 30초 간격)
+      3) 그래도 답이 없는 기사는 '무관'으로 판정한다 (stage 'llm', model 없음, 근거 GAVE_UP_REASON)
+    판정 목록에는 모든 기사가 들어 있다. 두 번째 값은 3)으로 '무관' 처리한 기사의 link다
+    (LLM이 직접 내린 판정이 아니므로, 실험 캐시처럼 LLM 판정만 모으는 곳은 이 기사를 빼고 쓴다).
     """
     if not articles:
         return [], []
@@ -556,16 +560,20 @@ async def llm_verify(articles: list[Article], selected: SelectedSense) -> tuple[
         return [v for vs in await asyncio.gather(*(judge(b) for b in batches)) for v in vs]
 
     verdicts = await judge_all([articles[i:i + LLM_BATCH_SIZE] for i in range(0, len(articles), LLM_BATCH_SIZE)])
-    n = 0
-    while True:
+    for n in range(1, LLM_MAX_RETRIES + 2):          # 마지막 회차는 남은 기사를 세기만 한다
         judged = {v.link for v in verdicts}
         missing = [a for a in articles if a.link not in judged]
         if not missing:
             return verdicts, []
-        n += 1
-        print(f"  [다시 묻기 {n}회차] LLM이 답하지 않은 기사 {len(missing)}건을 1건씩 다시 판정합니다")
+        if n > LLM_MAX_RETRIES:
+            break
+        print(f"  [다시 묻기 {n}/{LLM_MAX_RETRIES}회차] LLM이 답하지 않은 기사 {len(missing)}건을 1건씩 다시 판정합니다")
         await asyncio.sleep(min(LLM_RETRY_WAIT_SECONDS * n, LLM_RETRY_WAIT_MAX_SECONDS))
         verdicts += await judge_all([[a] for a in missing])           # 답이 없던 기사만 1건씩 다시
+
+    print(f"  [경고] 다시 묻기 {LLM_MAX_RETRIES}회를 넘겨도 LLM이 답하지 않은 기사 {len(missing)}건을 '무관'으로 판정합니다")
+    verdicts += [Verdict(a.link, "무관", "llm", GAVE_UP_REASON, None) for a in missing]
+    return verdicts, [a.link for a in missing]
 
 
 # ---------------------------------------------------------------------------
@@ -605,7 +613,7 @@ async def filter_articles(
         llm_verdicts, unjudged = await llm_verify(to_llm, selected)
         batches = -(-len(to_llm) // LLM_BATCH_SIZE)
         t.note = (f"{len(to_llm)}건, 요청 {batches}번 (배치 {LLM_BATCH_SIZE}, 동시 {LLM_CONCURRENCY})"
-                  f"{f', 실패 {len(unjudged)}건' if unjudged else ''}")
+                  f"{f', 무응답으로 무관 처리 {len(unjudged)}건' if unjudged else ''}")
     return FilterOutcome(duplicates, rule_verdicts + llm_verdicts, unjudged)
 
 

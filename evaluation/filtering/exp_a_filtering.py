@@ -157,11 +157,19 @@ async def llm_statuses(group: Group, cache: dict) -> dict[str, str]:
     todo = [x.article for x in group.items if x.article.link not in topic_cache]
     if todo:
         print(f"  {group.name}: LLM 판정 {len(todo)}건 (약 {math.ceil(len(todo) / LLM_BATCH_SIZE)}번 호출)")
-        verdicts, _ = await llm_verify(todo, group.selected)
+        verdicts, gave_up = await llm_verify(todo, group.selected)
+        gave_up = set(gave_up)
         for v in verdicts:
-            topic_cache[v.link] = v.status
+            if v.link not in gave_up:   # LLM이 답하지 않아 '무관'으로 처리한 기사는 캐시하지 않는다 (다음 실행 때 다시 묻는다)
+                topic_cache[v.link] = v.status
         _save_cache(cache)
-    return {x.article.link: topic_cache[x.article.link] for x in group.items if x.article.link in topic_cache}
+        if gave_up:
+            print(f"  [경고] {group.name}: LLM 무응답으로 무관 처리한 기사 {len(gave_up)}건 (캐시하지 않음, 이번 결과에는 무관으로 셈)")
+        forced = {v.link: v.status for v in verdicts if v.link in gave_up}
+    else:
+        forced = {}
+    return {x.article.link: topic_cache.get(x.article.link, forced.get(x.article.link))
+            for x in group.items if x.article.link in topic_cache or x.article.link in forced}
 
 
 # ---------------------------------------------------------------------------
