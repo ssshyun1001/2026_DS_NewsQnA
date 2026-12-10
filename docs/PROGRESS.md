@@ -57,7 +57,7 @@
   - 가장 중요한 것: 배포 사이트는 `IMAGE_TEXT=off`라서 **새 기사의 사진은 OCR하지 않음** (DB에 이미 있는 OCR · VLM 결과만 씀). README 소개와 다름
   - OCR 측정 (로컬 PC, CPU만): Kiwi + EasyOCR 최고 메모리 약 1.75GB, 이미지 1장 CPU 스레드 1개 26~28초 · 12개 7~9초.
     대부분 글자 위치 찾기(detect) 단계. 배포 사양(2GiB · CPU 1개)에서는 켜기 어려움 → 방식 결정은 DISCUSSION A-1
-  - 버그(DISCUSSION C): LLM 판정 무한 재시도(`filtering.llm_verify`), 괄호 없는 "기사 N"도 인용으로 셈(`qa._CITE_RE`), 서버 메모리 캐시가 계속 늘어남
+  - 버그(DISCUSSION C): LLM 판정 무한 재시도(`filtering.llm_verify`, 12-10에 다시 묻기 최대 25회 · 넘으면 '무관'으로 고침), 괄호 없는 "기사 N"도 인용으로 셈(`qa._CITE_RE`), 서버 메모리 캐시가 계속 늘어남
 - **CLEANUP.md 확인**: 상의 항목(`20261112_expA_llm_verdict_reasons.csv`)을 빼면 할 일 모두 끝남. 마지막 체크리스트(README · PROGRESS 테스트 수 · 폴더 구조)도 실제로는 끝나 있어서 체크함
 - **실험 폴더 재구성**: `evalset/` · `experiments/` → `evaluation/` 하나로
   - 예전 구분은 대체로 필터링 / 검색이었지만 `check_dedup.py`(중복 제거 = 필터링 단계)가 `experiments/`에 있었고,
@@ -110,7 +110,7 @@
   - `db.py`의 PostgreSQL 대조 ("예전 COALESCE", "예전 ON CONFLICT DO NOTHING", "예전 ORDER BY … NULLS LAST", "예전 UPDATE", 맨 위 "예전 PostgreSQL 테이블 → Firestore")
   - "(예전 방식)" 꼬리표 (`web.py` `/api/ask`, `run.py` 메모리 버전, `collect.py` 해석 프로세스)
 - **남긴 것**: 옛 환경변수 호환(`DEDUP_SIMILARITY_THRESHOLD`, `DESCRIBE_IMAGES=1`), SSL 검사를 끄는 이유, `resp.content.read(n)`가 이미지를 자르는 문제, Windows `__main__` 주의, 정규식 예시 문장, `bm25.py`의 실험 결과 표(서비스가 Hybrid를 쓰는 근거)
-- **아직 그대로**: 사람 · 결정 경위(`web.py` "교수님 피드백", `run.py` "팀 결정(2026-11-13)"), `retrieval.py`의 HyDE · Multi-Query 설명, `filtering.llm_verify`의 항상 빈 두 번째 반환값. 따로 정리할 항목
+- **아직 그대로**: 사람 · 결정 경위(`web.py` "교수님 피드백", `run.py` "팀 결정(2026-11-13)"), `retrieval.py`의 HyDE · Multi-Query 설명, `filtering.llm_verify`의 항상 빈 두 번째 반환값(12-10부터는 LLM 무응답으로 '무관' 처리한 기사 목록을 돌려줌). 따로 정리할 항목
 
 주석에서 옮긴 기록 (측정 날짜순):
 
@@ -455,7 +455,7 @@
 - **답변 · 판정 개선** (`bbeb841`)
   - 답변 프롬프트에 `[검색 대상]`을 넣어 주어 없는 질문도 그 대상으로 답함 ("아내가 누구야?" → "강남의 아내는 …")
   - 근거를 못 찾으면 "○○부터 △△까지의 기사 중에서는 …"으로 기간을 밝힘
-  - LLM이 답하지 않은 기사는 1건씩 다시 물음
+  - LLM이 답하지 않은 기사는 1건씩 다시 물음 (당시엔 답할 때까지 횟수 제한 없음 → 12-10부터 최대 25회, 넘으면 '무관'으로 판정)
   - 중복 기사는 대표 기사의 판정을 복사해 가짐 (`db.copy_duplicate_judgments`). 인덱싱 · 검색 · 현황은 대표 기사만
 - 애플 · 당근 라벨링 (`dd98f6f`) → **9개 검색어 실험 A 지표 갱신** (`3930ce7`, `evaluation/filtering/results/20261113_expA_filtering_6methods`)
 
