@@ -48,6 +48,8 @@
     콘솔에서만 보이는 값(표준 버전 · 예약 백업 사용 안 함, 인덱스 항목 수 · 크기, `counters/topics.next = 73`)을 추가
   - 폴더 구조와 "실행"(`run.py senses / collect / filter / index`, 지금은 없는 명령)은 README와 겹치거나 오래돼서 뺌
   - README `docs/` 설명 · DB 설계 접기 부분, 이 로그 맨 위 안내를 새 파일 이름으로 고침
+- **README 프로젝트 구조**: git에 올라간 실제 파일 기준으로 다시 정리. 루트 파일(`requirements.txt` · `Dockerfile` · `.env.example`), `web/` · `evaluation/` 안 파일, 결과 파일 이름 규칙 추가.
+  12-08에 지운 `tests/`(`b50dc75`)는 구조와 "시작하기" 표에서 뺌
 
 ## 2026-12-07: 코드 검토, qupict · 실험 폴더 · 결과 파일 정리, 팀 상의 목록
 
