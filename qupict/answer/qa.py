@@ -1,11 +1,9 @@
 """
-6. RAG & LLM 답변 생성
+[5단계] 답변 생성 (RAG): 검색된 근거로 LLM 답변 만들기
 
-1순위 근거는 항상 [참고 기사]다. 답변은 하나의 자연스러운 글로 작성하되,
-참고 기사로 뒷받침되는 문장에는 (기사 N) 형태로 인라인 인용을 붙인다.
-참고 기사에 없는 내용은 모델의 일반 지식으로 자연스럽게 보충하되,
-실제 기사에 없는 내용에 (기사 N) 표시를 지어내 붙이는 것은 금지한다.
-관련 뉴스를 아예 찾지 못한 경우에는 답변 끝에 그 사실만 짧게 덧붙인다.
+1순위 근거는 항상 [참고 기사]다. 답변은 하나의 자연스러운 글로 쓰고, 기사로 뒷받침되는 문장에는 (기사 N)을 붙인다.
+기사에 없는 내용은 일반 지식으로 보충하되, (기사 N) 표시를 지어내 붙이지 않는다.
+관련 기사를 아예 찾지 못하면 답변 끝에 그 사실만 짧게 덧붙인다 (기간을 알면 기간과 함께).
 """
 from __future__ import annotations
 
@@ -92,8 +90,7 @@ NO_SUBJECT = "(지정 없음)"
 NO_PERIOD = "(알 수 없음)"
 NO_HISTORY = "(없음)"
 
-# [이전 대화]에 넣는 범위. 바로 앞 질문을 가리키는 말("그 사람", "거기")을 알아듣는 데는 최근 몇 번이면 충분하다.
-# 답변 전체를 넣으면 프롬프트가 길어지므로 앞부분만 (첫 문장에 답이 있다: 11번 규칙).
+# 후속 질문의 맥락을 위해 최근 대화만 남기고 긴 답변은 앞부분만 쓴다.
 HISTORY_TURNS = 2
 HISTORY_ANSWER_CHARS = 300
 _CITE_MARK_RE = re.compile(r"\s*\(기사\s*\d+[^)]*\)")
@@ -101,8 +98,8 @@ _CITE_MARK_RE = re.compile(r"\s*\(기사\s*\d+[^)]*\)")
 
 def history_text(turns: list[tuple[str, str]]) -> str:
     """앞서 한 질문·답변 [(질문, 답변), …] → 답변 프롬프트의 [이전 대화] 글 (최근 HISTORY_TURNS개).
-    답변의 "(기사 N)" 표시는 뺀다: 번호는 그 답변의 출처 번호라 이번 질문의 [참고 기사] 번호와 다르다.
-    LLM을 따로 부르지 않는다 (앞 대화를 요약하지 않고 그대로 앞부분만 넣는다)."""
+    답변의 "(기사 N)" 표시는 뺀다 (그 답변의 출처 번호라 이번 [참고 기사] 번호와 다르다).
+    LLM으로 요약하지 않고 앞부분만 그대로 넣는다."""
     lines = []
     for question, answer in turns[-HISTORY_TURNS:]:
         text = " ".join(_CITE_MARK_RE.sub("", answer).split())
@@ -122,9 +119,7 @@ _KST = timezone(timedelta(hours=9))
 
 
 def answer_period(oldest: datetime | None, today: datetime | None = None) -> str:
-    """답변 프롬프트의 [참고 가능한 기사 기간] 글. 예: "2026-10-14 ~ 2026-11-13"
-    oldest: 질문에 쓸 수 있는 기사 중 가장 오래된 기사의 발행일. 끝은 오늘(질문한 날). 날짜는 한국 시간 기준.
-    oldest가 없으면(쓸 수 있는 기사가 없거나 발행일을 모름) NO_PERIOD."""
+    """답변 프롬프트의 [참고 가능한 기사 기간] 글."""
     if oldest is None:
         return NO_PERIOD
     today = today or datetime.now(timezone.utc)
@@ -140,9 +135,7 @@ def oldest_date(articles: list[Article]) -> datetime | None:
 
 def answer_subject(selected) -> str:
     """답변 프롬프트의 [검색 대상] 글. 예: "강남 (방송인 강남: 가수 겸 방송인, M.I.B 출신)"
-    직접 입력한 의미는 사용자가 설명한 대상이 이름이 된다 (SelectedSense.subject_name).
-      예: "서울 소재 여자대학교 (검색어 '서울여대'로 찾는 대상: 서울에 있는 여자대학교들; 포함: 이화여대, 숙명여대 …)"
-    selected: 사용자가 고른 의미(SelectedSense). 없으면 NO_SUBJECT."""
+    직접 입력한 의미는 사용자가 설명한 대상이 이름이 된다 (SelectedSense.subject_name)."""
     if selected is None:
         return NO_SUBJECT
     s = selected.sense
@@ -172,17 +165,7 @@ def _get_chain():
 def generate_answer(question: str, articles: list[Article],
                     on_token: Callable[[str], None] | None = None, subject: str = NO_SUBJECT,
                     period: str = NO_PERIOD, history: str = NO_HISTORY) -> Answer:
-    """
-    질문 + 관련 기사 목록을 받아 답변을 생성한다. (메모리 버전)
-
-    관련 기사가 없어도 답변을 포기하지 않는다. 이 경우 컨텍스트에 "관련 기사 없음"을
-    명시해 LLM이 일반 지식으로 답변을 완결한 뒤, 마지막에 그 사실을 짧게 덧붙이도록
-    유도한다.
-    on_token: 주면 답변을 스트리밍으로 받으며 조각마다 부른다 (generate_answer_from_chunks와 같음)
-    subject: 사용자가 검색한 대상 (answer_subject로 만든 글). 질문에 주어가 없으면 이 대상에 대한 질문으로 본다
-    period: 질문에 쓸 수 있는 기사의 기간 (answer_period로 만든 글). 관련 기사를 못 찾았을 때 이 기간을 밝힌다
-    history: 앞서 한 질문·답변 (history_text로 만든 글). "그 사람"처럼 앞 답변을 가리키는 질문을 알아듣는 데 쓴다
-    """
+    """메모리 검색에서 찾은 기사로 답변을 만든다. 기사가 없으면 그 사실을 프롬프트에 전달한다."""
     if articles:
         context = "\n\n".join(
             article.to_context_block(i + 1) for i, article in enumerate(articles)
@@ -198,13 +181,9 @@ def generate_answer(question: str, articles: list[Article],
 
 
 def build_chunk_context(hits: list) -> tuple[str, list[Article], list[str]]:
-    """검색된 청크(db.ChunkHit)를 기사별로 묶어 [참고 기사] 글을 만든다.
-
-    같은 기사의 청크는 한 번호(기사 N) 아래에 모은다 → 답변의 (기사 N)과 출처 목록 번호가 맞는다.
-    돌려주는 값: (참고 기사 글, 출처 기사 목록, 기사별 근거 종류)
-    """
+    """같은 기사의 청크를 한 번호로 묶어 답변의 인용 번호와 출처 목록을 맞춘다."""
     groups: dict[str, list] = {}
-    for hit in hits:                                   # 유사도 높은 기사부터 번호를 붙인다
+    for hit in hits:                                   # 검색 결고에서 기사가 처음 나온 순서대로 번호를 붙인다.
         groups.setdefault(hit.article.link, []).append(hit)
 
     blocks, sources, kinds = [], [], []
@@ -223,12 +202,8 @@ def build_chunk_context(hits: list) -> tuple[str, list[Article], list[str]]:
 
 def _run_answer_chain(question: str, context: str, on_token: Callable[[str], None] | None,
                       subject: str = NO_SUBJECT, period: str = NO_PERIOD, history: str = NO_HISTORY) -> str:
-    """답변 LLM 호출. on_token을 주면 스트리밍: 글자가 만들어지는 대로 on_token(조각)을 부른다.
-
-    스트리밍은 "다 만들어진 뒤 한 번에" 대신 "만들어지는 대로" 받는 것뿐이라 완성된 답변 글은 같다.
-    사용자는 첫 글자를 훨씬 빨리 본다 (전체 시간은 거의 같음).
-    스트리밍 연결이 첫 조각 전에 실패하면 스트리밍 없이 한 번에 받는다.
-    """
+    """첫 조각을 보내기 전에 스트리밍이 실패하면 일반 호출로 다시 시도한다.
+    이미 보낸 내용이 있으면 오류를 그대로 전달한다."""
     chain = _get_chain()
     inputs = {"question": question, "context": context, "subject": subject or NO_SUBJECT,
               "period": period or NO_PERIOD, "history": history or NO_HISTORY}
@@ -255,11 +230,7 @@ def generate_answer_from_chunks(question: str, hits: list,
                                 on_token: Callable[[str], None] | None = None,
                                 subject: str = NO_SUBJECT, period: str = NO_PERIOD,
                                 history: str = NO_HISTORY) -> Answer:
-    """[DB 버전] 검색된 청크로 답변을 만든다. 출처에 근거 종류(본문 / 이미지 설명)를 함께 돌려준다.
-    on_token: 주면 답변을 스트리밍으로 받으며 조각마다 부른다 (run.py가 화면에 바로 찍는 데 씀)
-    subject: 사용자가 검색한 대상 (answer_subject로 만든 글). 질문에 주어가 없으면 이 대상에 대한 질문으로 본다
-    period: 질문에 쓸 수 있는 기사의 기간 (answer_period로 만든 글). 관련 기사를 못 찾았을 때 이 기간을 밝힌다
-    history: 앞서 한 질문·답변 (history_text로 만든 글). 없으면 NO_HISTORY"""
+    """검색된 청크로 답변을 만들고, 기사별 근거가 본문인지 이미지 설명인지 함께 반환한다."""
     context, sources, kinds = build_chunk_context(hits) if hits else (NO_ARTICLE_CONTEXT, [], [])
     with timing.timed("답변 생성(LLM)") as t:
         answer_text = _run_answer_chain(question, context, on_token, subject, period, history)

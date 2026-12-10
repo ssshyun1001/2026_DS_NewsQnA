@@ -1,20 +1,11 @@
 """
 [5단계] 하이브리드 검색의 키워드(BM25) 쪽 + 두 순위 합치기(RRF)
 
-evaluation/retrieval/exp_b_hyde_hybrid.py의 "hybrid" 방식을 서비스(search_topic)에 쓰도록 옮겼다.
-  실험 결과 (골든셋 87문항, 2026-11-16): Recall@5 / MRR / 질문당 시간
-    base    0.333 / 0.280 / 0.93초      hyde         0.402 / 0.337 / 2.38초
-    hybrid  0.609 / 0.508 / 0.93초      hyde_hybrid  0.598 / 0.501 / 2.39초
-  → HyDE 없이 벡터 + BM25를 합치는 hybrid가 가장 정확하고 빠르다.
-
   BM25    검색 대상 청크(topic · 판정 관련/보류, 발행일 기간)를 형태소(kiwi)로 나눠 키워드 점수를 매긴다.
-          토큰 = 체언·용언·외국어·숫자·어근 (실험과 같음), k1 = 1.2, b = 0.75
+          토큰 = 체언·용언·외국어·숫자·어근, k1 = 1.2, b = 0.75
   RRF     벡터 순위와 BM25 순위를 Reciprocal Rank Fusion으로 합친다: 점수 = Σ 1 / (RRF_K + 순위)
 
-실험과 다른 점: 실험은 기사 단위로 합쳤고, 서비스는 답변에 청크를 넣으므로 청크 단위로 합친다.
-
-BM25 인덱스는 topic마다 메모리에 만들어 두고, 검색 대상 청크 수가 바뀌면(새 기사 인덱싱 · 이미지 글자 추가 ·
-판정 변경) 다시 만든다. 처음 만들 때 topic 크기에 따라 0.3~6초 걸린다 (실험 측정).
+BM25 인덱스는 topic마다 메모리에 만들어 두고, 검색 대상 청크 수가 바뀌면(새 기사 인덱싱 · 이미지 글자 추가 · 판정 변경) 다시 만든다.
 """
 from __future__ import annotations
 
@@ -56,8 +47,7 @@ class BM25Index:
 
     def rank(self, question: str, limit: int, since: Optional[datetime] = None,
              until: Optional[datetime] = None) -> list:
-        """질문 키워드 점수가 0보다 큰 청크를 점수 높은 순으로 최대 limit개.
-        since · until을 주면 그 발행일 기간의 청크만 (발행일이 없는 청크는 빠진다, 벡터 검색과 같게)."""
+        """키워드 점수가 양수인 청크를 반환한다. 기간을 지정하면 발행일이 없는 청크는 제외한다."""
         terms = sorted(set(tokens(question)).intersection(self.idf))
         if not terms:
             return []
@@ -76,8 +66,8 @@ class BM25Index:
 
 
 def rrf_fuse(*rankings: list) -> list:
-    """여러 청크 순위를 RRF로 합친다. 같은 청크(기사 link + 내용)는 점수를 더하고,
-    처음 나온 순위 목록의 hit을 쓴다 (벡터 순위를 먼저 넣으면 유사도 값이 남는다). 동점이면 먼저 나온 순서."""
+    """같은 기사 링크와 내용은 한 청크로 합산한다.
+    중복 청크는 먼저 받은 결과를 남겨 벡터 유사도를 보존한다."""
     scores: dict[tuple[str, str], float] = {}
     first: dict[tuple[str, str], tuple[int, object]] = {}
     for ranking in rankings:
@@ -98,7 +88,7 @@ _lock = threading.Lock()
 
 
 def topic_index(topic_id: int, statuses: tuple[str, ...]) -> BM25Index:
-    """topic의 검색 대상 청크로 만든 BM25 인덱스. 청크 수가 그대로면 만들어 둔 것을 쓴다."""
+    """대상과 판정 조건별로 인덱스를 보관하고, 검색 대상 청크 수가 달라지면 다시 만든다."""
     from qupict.core import db
 
     key = (topic_id, tuple(statuses))
@@ -106,7 +96,7 @@ def topic_index(topic_id: int, statuses: tuple[str, ...]) -> BM25Index:
     cached = _cache.get(key)
     if cached is not None and cached[0] == count:
         return cached[1]
-    with _lock:                                   # 동시에 들어온 질문이 같은 인덱스를 두 번 만들지 않게
+    with _lock:                                   # 잠금을 기다리는 동안 다른 요청이 인덱스를 만들었을 수 있다.
         cached = _cache.get(key)
         if cached is not None and cached[0] == count:
             return cached[1]
