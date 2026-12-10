@@ -6,7 +6,7 @@ QuPicT 서비스 실행 파일 (터미널): 검색어로 뉴스를 모으고 질
     python run.py 애플 30 --max 30        수집할 최대 기사 수 (기본 100)
     python run.py 애플 30 --timing        단계별 걸린 시간 표 보기 (속도 측정, qupict/utils/timing.py)
 
-흐름 (실제 일은 qupict/의 단계 파일이 한다)
+단계별 구현 위치
     [0단계] 의미 선택     qupict/prepare/sense.py
     [1단계] 수집          qupict/prepare/collect.py
     [2·3단계] 필터링      qupict/prepare/filtering.py
@@ -37,7 +37,7 @@ setup_console()
 
 _EXIT_COMMANDS = {"종료", "exit", "quit", "q"}
 
-# 다른 실행 파일로 옮긴 명령: 실행하지 않고 옮긴 곳만 알려 준다
+# 이전 명령을 입력하면 현재 실행 파일을 안내한다.
 MOVED_COMMANDS = {
     "collect-all": "admin.py", "filter-all": "admin.py", "index-all": "admin.py",
     "status": "admin.py", "init-db": "admin.py",
@@ -63,7 +63,7 @@ def print_answer(answer: Answer, streamed: bool = False) -> None:
         print(answer.answer)
     print("-" * 60)
     if answer.sources:
-        # 답변에 인용된 기사만 보여 주고, 번호는 답변의 "(기사 N)"과 같게 둔다
+        # 인용 번호가 없으면 검색된 출처를 모두 보여 준다.
         shown = answer.cited or list(range(1, len(answer.sources) + 1))
         print("출처:")
         for i in shown:
@@ -113,10 +113,9 @@ def _choose_sense(topic: str) -> SelectedSense:
 
 @dataclass
 class PrepareResult:
-    """prepare_topic 결과."""
     topic_id: int
     collected: object          # collect.CollectResult (DB 재사용 · 새로 저장한 기사 수)
-    wrote: bool                # 이번 준비에서 판정·청크를 새로 저장했는지 (False면 DB에 있던 것만 썼다)
+    wrote: bool                # 준비 직후 첫 검색 전에 잠시 기다릴지 정하는 값
 
 
 async def prepare_topic(selected: SelectedSense, period_days: int, max_articles: int = 100,
@@ -147,11 +146,10 @@ async def prepare_topic(selected: SelectedSense, period_days: int, max_articles:
         wrote = True
     else:
         log("[2·3단계] 필터링 → 새로 판정할 기사 없음 (DB에 저장된 판정 그대로 사용)")
-    # 질문 가능 기사 세기는 판정만 보므로(인덱싱과 무관) 필터링 뒤 인덱싱과 동시에 한다
+    # 기사 수는 판정 결과만 있으면 셀 수 있어 인덱싱과 같이 진행한다.
     usable_task = asyncio.create_task(asyncio.to_thread(
         db.get_topic_articles, topic_id, period_days=period_days, statuses=("관련", "보류")))
 
-    # 새로 판정한 기사나 아직 인덱싱하지 않은 기사가 있을 때만 인덱싱한다
     if pending.unjudged or pending.unindexed:
         # 준비 단계는 본문만. 이미지 → 글(OCR·VLM)은 준비 완료 뒤 add_image_text가 한다
         with timing.timed("[4단계] 인덱싱 (본문)"):
@@ -185,9 +183,7 @@ def image_text_mode() -> str | None:
 
 async def add_image_text(topic_id: int, log: Callable[[str], None] = print,
                          note: str = "그동안 질문해도 됩니다.") -> None:
-    """[4단계 뒤] 기사 이미지를 글로 바꿔(OCR 또는 VLM) 이미지 청크를 더한다.
-    터미널은 이 작업과 질문을 동시에 하고, 끝난 뒤의 질문부터 이미지 내용도 검색된다.
-    웹은 이 작업이 끝나야 질문을 받는다 (note로 시작 안내 문구를 바꾼다)."""
+    """기사 이미지에서 읽은 글자나 생성한 설명을 검색에 추가한다."""
     from qupict.prepare.indexing import index_topic
 
     mode = image_text_mode()
@@ -215,9 +211,7 @@ def start_image_text_in_background(topic_id: int, log: Callable[[str], None] = p
     return thread
 
 
-# 준비가 끝난 뒤 "준비 완료"를 알리기 전에 기다리는 시간(초).
-# 준비 직후 첫 질문에서 방금 저장한 내용을 가끔 못 찾는 것 같아 여유를 둔다.
-# 저장은 단계마다 쓰기(batch commit)가 끝난 뒤 넘어가서 대기 없이도 끝나 있다. 원인이 확인되면 0으로 줄여도 된다.
+# 방금 저장한 기사가 첫 검색에서 빠지는 경우를 고려해 잠시 기다린다.
 PREPARE_SETTLE_SECONDS = 3
 
 
@@ -250,7 +244,6 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
     wait_after_prepare(wrote=prepared.wrote)
     oldest = oldest_searchable_or_none(topic_id, period_days)
     if image_text_mode():
-        # 질문 입력 줄과 섞이지 않게 한 줄 띄우고 찍는다
         start_image_text_in_background(topic_id, log=lambda s: print(f"\n{s}"))
     turns: list[tuple[str, str]] = []      # 앞서 한 질문·답변 ("그 사람 직업은?" 같은 질문을 알아듣는 데 쓴다)
 
@@ -260,7 +253,6 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
             hits = search_topic(topic_id, question, selected, period_days=period_days,
                                 history="" if history == NO_HISTORY else history)
             t.note = f"기준 통과 청크 {len(hits)}개"
-        # 답변은 만들어지는 대로 바로 찍는다 (첫 글자가 빨리 보이고, 완성된 답변은 같다)
         print_answer_header(question)
         result = generate_answer_from_chunks(question, hits, on_token=lambda s: print(s, end="", flush=True),
                                              subject=answer_subject(selected), period=answer_period(oldest),
@@ -277,7 +269,7 @@ def run_ask_db(selected: SelectedSense, period_days: int, max_articles: int = 10
 # 메모리 버전 (DB 없이)
 # ---------------------------------------------------------------------------
 
-# 답변에 쓸 판정. '보류'도 넣는다 (확신하지 못한 기사를 버리면 놓치는 정보가 생긴다)
+# 관련 기사를 놓칠 수 있어 보류 기사도 검색에 포함한다.
 ANSWER_STATUSES = ("관련", "보류")
 
 
@@ -326,6 +318,7 @@ async def collect_news(selected: SelectedSense, period_days: int, max_articles: 
 
 
 def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int = 100) -> None:
+    """수집한 기사로 메모리 검색 세션을 만들고 터미널에서 질문을 받는다."""
     from qupict.answer.qa import answer_period, answer_subject, first_question, generate_answer, oldest_date
     from qupict.answer.retrieval import retrieve_relevant_articles
 
@@ -343,16 +336,17 @@ def run_ask_memory(selected: SelectedSense, period_days: int, max_articles: int 
 
 
 def cmd_ask(words: list[str], max_articles: int = 100) -> None:
+    """검색어와 기간을 정하고, DB 설정 유무에 따라 DB 또는 메모리 모드로 질의응답을 시작한다."""
     validate_settings()
     period_days = int(words.pop()) if words and words[-1].isdigit() else None
     topic = " ".join(words) if words else read_line("검색어를 입력하세요: ")
     if period_days is None:
         period_days = read_period_days()
-    memory = not settings.has_db                 # 메모리 버전은 DB 설정이 없을 때만 쓴다
+    memory = not settings.has_db
     if memory:
         print("FIRESTORE_PROJECT가 없어 DB 없이(메모리 버전으로) 실행합니다.")
     from qupict.prepare.collect import warm_up_parser
-    warm_up_parser()        # 크롤링 해석용 프로세스(약 2초)를 의미를 고르는 동안 미리 띄워 둔다
+    warm_up_parser()        # 의미를 고르는 동안 크롤링 파서를 미리 띄운다.
     selected = _choose_sense(topic)
     if memory:
         run_ask_memory(selected, period_days, max_articles)
@@ -374,11 +368,11 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in MOVED_COMMANDS:       # 옮긴 명령이면 새 실행 파일을 알려 준다
+    if argv and argv[0] in MOVED_COMMANDS:
         print(f"'{argv[0]}' 명령은 {MOVED_COMMANDS[argv[0]]}로 옮겼습니다: "
               f"python {MOVED_COMMANDS[argv[0]]} {' '.join(argv)}")
         sys.exit(2)
-    if argv and argv[0] == "ask":                # python run.py ask 애플 30 형식도 받는다
+    if argv and argv[0] == "ask":                # 예전 실행 형식인 'run.py ask 검색어 기간'도 지원한다.
         argv = argv[1:]
     args = _parser().parse_args(argv)
     if args.timing:
