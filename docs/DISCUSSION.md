@@ -124,13 +124,16 @@
 
 **상황**
 
-- `main`에 merge하면 테스트 없이 바로 배포됩니다(`.github/workflows` 없음).
-- 오프라인 테스트(`python tests/run_offline.py`)는 API · DB 없이 돌아서 비용 없이 자동화할 수 있습니다.
+- `main`에 merge하면 확인 없이 바로 배포됩니다(`.github/workflows` 없음).
+- 오프라인 테스트(`tests/`)는 12-08에 폴더째 삭제했습니다(`b50dc75`). 그래서 지금은 자동으로 돌릴 테스트가 없습니다.
+  - 지우기 전에는 API · DB 없이 도는 18묶음이 있었고, 필요하면 git 기록에서 되살릴 수 있습니다.
+- 테스트 없이도 PR마다 할 수 있는 가벼운 확인: 모든 모듈 import, `run.py` · `admin.py` · `evaluate.py` `--help` 실행 (API 키 · DB 필요 없음).
 
 **정할 것**
 
-- [ ] GitHub Actions로 PR마다 오프라인 테스트를 돌릴지
-- [ ] 테스트가 실패하면 merge를 막을지 (branch protection)
+- [ ] 테스트를 다시 둘지 (예전 `tests/`를 되살릴지, 꼭 필요한 것만 새로 만들지, 두지 않을지)
+- [ ] GitHub Actions로 PR마다 위 확인(테스트를 두면 테스트까지)을 돌릴지
+- [ ] 확인이 실패하면 merge를 막을지 (branch protection)
 
 결정:
 

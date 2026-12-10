@@ -111,8 +111,7 @@ def history_text(turns: list[tuple[str, str]]) -> str:
         lines.append(f"사용자: {question.strip()}\n답변: {text}")
     return "\n".join(lines) or NO_HISTORY
 
-# 뉴스 준비가 끝나면 자동으로 하는 첫 질문 (웹 화면 · 터미널 모두). 사용자 질문은 그 뒤에 답한다.
-# web/index.html에도 같은 문장이 있다 (tests/offline/check_web.py가 둘이 같은지 확인한다).
+# 뉴스 준비가 끝나면 터미널(run.py)에서 자동으로 하는 첫 질문. 사용자 질문은 그 뒤에 답한다.
 FIRST_QUESTION_TEMPLATE = "{query}에 대해 수집된 기사들의 전체적인 요약을 제공해줘."
 
 
