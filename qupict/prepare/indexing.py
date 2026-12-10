@@ -1,21 +1,8 @@
 """
-[4단계] 인덱싱: 이미지 → 글 → 청크 → 임베딩 → 청크 저장 (Firestore)
+[4단계] 관련·보류 판정을 받은 기사를 검색할 수 있도록 인덱싱한다.
 
-필터링에서 '관련'·'보류' 판정을 받은 기사만 질문 답변에 쓸 수 있게 준비한다.
-
-  1) 이미지 → 글   둘 중 하나 (결과는 모두 기사 문서의 images.{이미지}.llm_description에 저장)
-                   - OCR(EasyOCR 또는 Google Cloud Vision API): 이미지 속 글자를 읽는다. LLM 비용 0. 서비스 기본 (qupict/prepare/ocr.py)
-                   - VLM: LLM이 기사 이미지를 2~3문장으로 설명한다. 이미지 주소를 그대로 넘기고,
-                     실패하면 파일을 내려받아 보낸다 (파일은 저장하지 않음)
-  2) 청크 나누기   본문을 약 500자씩, 문장 단위로 자른다 (앞 청크의 마지막 문장을 겹쳐서 문맥 유지)
-                   이미지 설명은 이미지 하나 = 청크 하나 (출처 유형 'image')
-  3) 임베딩 저장   청크마다 임베딩을 만들어 DB chunks에 저장 → 5단계 Firestore 벡터 검색에 쓴다
-
-  index_topic(topic_id)    DB 버전: 아직 청크가 없는 기사만 처리 (다시 실행해도 안전)
-  split_into_chunks(text)  본문 청크 나누기 (index_topic 안에서 쓰고, 따로 불러 확인할 수도 있다)
-
-비용: 이미지 설명은 이미지 1장에 LLM 호출 1번(의미 후보 만들기와 비슷한 비용)이라,
-기사당 최대 MAX_IMAGES_PER_ARTICLE장만 설명한다. 청크 임베딩은 거의 무료다.
+본문은 문장 단위로 묶고, 이미지에서 읽은 글자나 이미지 설명은 이미지별로 청크를 만든다.
+각 청크를 임베딩과 함께 Firestore에 저장한다.
 """
 from __future__ import annotations
 
@@ -36,8 +23,6 @@ from qupict.core.schemas import Article, ArticleImage
 INDEX_STATUSES = ("관련", "보류")   # 질문 답변에 쓰는 판정 (run.py의 ANSWER_STATUSES와 같게)
 CHUNK_CHARS = 500                   # 청크 하나의 목표 길이 (한국어 기사 2~4문장)
 MAX_IMAGES_PER_ARTICLE = 2          # 기사당 설명할 이미지 수 (LLM 비용 상한)
-# 동시에 보내는 이미지 설명 요청 수. 1장에 수 초가 걸려 대부분 기다리는 시간이라 여러 개를 같이 보낸다.
-# 게이트웨이 한도(60초 120회) 안쪽. 필터링 LLM 판정과는 단계가 달라 동시에 겹치지 않는다.
 IMAGE_CONCURRENCY = 8
 EMBED_CONCURRENCY = 8               # 청크 임베딩 요청(기사마다 1번)을 동시에 보내는 수
 
@@ -46,14 +31,14 @@ EMBED_CONCURRENCY = 8               # 청크 임베딩 요청(기사마다 1번)
 # 청크 나누기
 # ---------------------------------------------------------------------------
 
-# 문장 끝: 마침표·물음표·느낌표 (뒤에 따옴표·괄호가 붙어도 됨) 다음의 공백
+# 문장 끝: 마침표·물음표·느낌표 (뒤에 따옴표·괄호가 붙어도 된다) 다음의 공백
 _SENTENCE_END = re.compile(r"(?<=[.!?。])[\"'”’)\]]*\s+")
 
 
 def split_into_chunks(text: str, size: int = CHUNK_CHARS) -> list[str]:
     """본문을 문장 단위로 모아 약 size자 청크로 나눈다.
 
-    - 문장 중간에서 자르지 않는다 (문장이 반으로 잘리면 검색·답변 품질이 떨어짐)
+    - 문장 중간에서 자르지 않는다 (문장이 반으로 잘리면 검색·답변 품질이 떨어진다)
     - 다음 청크는 앞 청크의 마지막 문장으로 시작한다 (경계에 걸친 내용을 놓치지 않게)
     - size보다 긴 문장 하나는 그 문장만으로 청크가 된다
     """
@@ -77,7 +62,7 @@ def image_chunk_text(caption: str, description: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 이미지 설명 (LLM)
+# 이미지 설명 (VLM)
 # ---------------------------------------------------------------------------
 
 _IMAGE_SYSTEM_PROMPT = """\
@@ -107,11 +92,10 @@ async def _ask_image(image_url: str, title: str, caption: str) -> str:
 async def describe_image(image: ArticleImage, title: str, article_link: str = "") -> str | None:
     """이미지를 LLM으로 설명한다. 실패하면 None.
 
-    1) 이미지 주소를 그대로 넘긴다. 내려받을 필요가 없어서 빠르다.
-    2) 실패하면 파일을 내려받아 data: 주소(base64)로 보낸다. (외부 접근을 막는 사이트용)
-
-    순서를 이렇게 정한 이유: 실제로 해 보니 게이트웨이가 일부 파일(WebP, 일부 JPEG)을 직접 올리면
-    "Could not process image"로 거절했지만, 같은 이미지를 주소로 넘기면 설명이 됐다.
+    1) 이미지 주소를 그대로 넘긴다 (내려받지 않아서 빠르다).
+    2) 실패하면 파일을 내려받아 data: 주소(base64)로 보낸다 (외부 접근을 막는 사이트용).
+    주소를 먼저 쓰는 이유: 게이트웨이가 일부 파일(WebP, 일부 JPEG)을 직접 올리면 "Could not process image"로
+    거절하지만, 같은 이미지를 주소로 넘기면 설명이 된다.
     """
     try:
         return await _ask_image(image.url, title, image.caption)
@@ -139,7 +123,7 @@ async def embed_chunks(title: str, chunks: list[str]) -> list[list[float]]:
     DB에는 청크 본문만 저장한다."""
     if not chunks:
         return []
-    # aembed_in_batches: 100개씩 나눠 보내되, 서버 전체 동시 요청 상한(llm_slot)을 지킨다
+    # aembed_in_batches: 100개씩 나눠 보내고, 서버 전체 동시 요청 상한(llm_slot)을 지킨다
     return await aembed_in_batches(get_embeddings(), [f"{title}\n{c}" for c in chunks])
 
 
@@ -150,9 +134,8 @@ async def build_article_chunks(articles: list[Article],
     image_chunks: {기사 link: [(image_id, 이미지 청크 내용)]} (described_images 결과)
     청크가 하나도 없는 기사(본문·이미지 설명 모두 없음)는 결과에서 빠진다.
 
-    기사마다 임베딩 요청 1번을 동시에 EMBED_CONCURRENCY개씩 보낸다.
-    모든 청크를 한 요청에 몰아 보내지 않는 이유: 임베딩 API는 한 요청에 같이 들어간 글이 달라지면
-    값이 아주 조금 달라져서, 기사 단위로 묶어야 언제 만들어도 같은 값이 나온다.
+    기사마다 임베딩 요청 1번을 EMBED_CONCURRENCY개씩 동시에 보낸다. 한 요청에 몰아 보내지 않는 이유:
+    임베딩 API는 같이 들어간 글이 달라지면 값이 아주 조금 달라져서, 기사 단위로 묶어야 언제 만들어도 같은 값이 나온다.
     """
     from qupict.core import db
 
@@ -201,7 +184,7 @@ class IndexResult:
     body_chunks: int = 0
     image_chunks: int = 0
     images_described: int = 0
-    images_failed: int = 0       # 내려받기·설명 실패 (VLM · Vision API 요청 실패는 다음 실행 때 다시 시도, 내려받기 실패 · EasyOCR은 다시 안 읽음)
+    images_failed: int = 0       # 내려받기·설명 실패 (VLM · Vision API 요청 실패는 다음 실행 때 다시 하고, 내려받기 실패 · EasyOCR은 다시 하지 않는다)
     images_no_text: int = 0      # OCR로 읽었지만 글자가 없던 이미지 (인물·현장 사진 등)
 
     def summary(self) -> str:
@@ -211,10 +194,8 @@ class IndexResult:
 
 
 def described_images(article_links: list[str]) -> dict[str, list[tuple[str, str]]]:
-    """기사별로 이미 글(VLM 설명 또는 OCR 글자)이 있는 이미지. {기사 link: [(image_id, 이미지 청크 내용)]}
-    (기사 안 순서). OCR로 읽었지만 글자가 없던 이미지("")는 청크를 만들지 않는다.
-
-    (이미지 행은 db.described_image_rows가 읽는다)
+    """기사별로 이미 글(VLM 설명 또는 OCR 글자)이 있는 이미지 (기사 안 순서, db.described_image_rows로 읽는다).
+    {기사 link: [(image_id, 이미지 청크 내용)]}. OCR로 읽었지만 글자가 없던 이미지("")는 청크를 만들지 않는다.
     """
     from qupict.core import db
     from qupict.prepare.ocr import OCR_MODEL_NAMES, ocr_text_chunk
@@ -244,19 +225,18 @@ def _processed_image_counts(article_links: list[str]) -> dict[str, int]:
 
 
 async def _describe_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tuple[set[str], int, int]:
-    """설명이 없는 이미지를 설명하고 저장한다. (설명이 새로 생긴 기사 link들, 설명한 수, 실패 수)
+    """설명이 없는 이미지를 VLM으로 설명하고 저장한다. 돌려주는 값: (설명이 새로 생긴 기사 link들, 설명한 수, 실패 수)
 
-    기사당 MAX_IMAGES_PER_ARTICLE장까지만 설명한다. 이전 실행에서 이미 설명한 장수도 센다
-    (안 그러면 실행할 때마다 같은 기사의 다음 이미지들을 계속 설명하게 된다).
+    기사당 MAX_IMAGES_PER_ARTICLE장까지만 설명하고, 이전 실행에서 설명한 장수도 센다
+    (안 그러면 실행할 때마다 같은 기사의 다음 이미지를 계속 설명한다).
     """
     from qupict.core import db
 
     todo = await asyncio.to_thread(db.get_images_to_describe, topic_id, statuses=statuses)
     if not todo:
         return set(), 0, 0
-    # 이미 설명한 장수와 기사 제목은 서로 상관없는 DB 조회라 동시에 한다 (DB 연결 시간이 겹침)
-    # 제목은 판정(statuses)을 통과한 기사에서만 찾는다: 설명할 이미지(todo)가 모두 그 기사들의 것이라
-    # topic 전체 기사를 불러오지 않아도 된다.
+    # 이미 설명한 장수와 기사 제목은 서로 상관없는 DB 조회라 동시에 한다.
+    # 제목은 판정을 통과한 기사에서만 찾는다 (설명할 이미지가 모두 그 기사들의 것이라 topic 전체를 불러오지 않아도 된다).
     described, judged = await asyncio.to_thread(
         run_parallel,
         lambda: described_images(list({i.article_link for i in todo})),
@@ -278,7 +258,7 @@ async def _describe_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tu
          for img in picked])
 
     ok = [(img, desc) for img, desc in zip(picked, descriptions) if desc is not None]
-    # 설명 저장은 모아서 한 번에
+    # 설명은 모아서 한 번에 저장한다
     await asyncio.to_thread(
         db.save_image_descriptions, [(img.image_id, desc) for img, desc in ok], settings.chat_model)
     changed = {img.article_link for img, _ in ok}
@@ -336,7 +316,7 @@ async def _ocr_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tuple[s
 
     texts = await asyncio.gather(*(read(data) for _, _, data in downloaded))
     for (link, img, _), text in zip(downloaded, texts):
-        if text is None:                                # 요청 실패: 저장하지 않고 다음 실행 때 다시
+        if text is None:                                # 요청 실패: 저장하지 않고 다음 실행 때 다시 읽는다
             failed += 1
             continue
         saved.append((img.image_id, text))
@@ -361,9 +341,9 @@ async def index_topic(
 
     처리하는 기사: ① 아직 청크가 없는 기사 ② 이번에 이미지 설명이 새로 생긴 기사 (이미지 청크를 넣으려고 다시 만든다)
     청크는 기사 단위로 통째로 교체 저장되므로 여러 번 실행해도 안전하다.
-    describe_images=False면 이미지 설명을 새로 만들지 않는다 (LLM 비용 0, 이미 있는 설명은 청크에 넣음).
+    describe_images=False면 이미지 설명을 새로 만들지 않는다 (LLM 비용 0, 이미 있는 설명은 청크에 넣는다).
     ocr_images=True면 아직 글이 없는 이미지의 글자를 OCR로 읽는다 (describe_images와 함께 켜지 않는다).
-    rebuild=True면 판정을 통과한 모든 기사의 청크를 다시 만든다 (청크 규칙을 바꿨을 때. 이미지 설명은 재사용).
+    rebuild=True면 판정을 통과한 모든 기사의 청크를 다시 만든다 (청크 규칙을 바꿨을 때, 이미지 글은 그대로 쓴다).
     """
     from qupict.core import db
 
@@ -371,12 +351,12 @@ async def index_topic(
     changed: set[str] = set()
 
     def load_targets() -> dict[str, Article]:
-        """청크를 만들 기본 대상. 이미지 설명과 상관없이 정해진다 (청크 유무·판정만 봄)."""
+        """청크를 만들 기본 대상. 이미지 글과 상관없이 청크 유무 · 판정만 보고 정한다."""
         if rebuild:
             return {a.link: a for a in db.get_topic_articles(topic_id, statuses=statuses)}
         return {a.link: a for a in db.get_articles_without_chunks(topic_id, statuses=statuses)}
 
-    # 대상 기사 불러오기(DB)는 이미지 설명(LLM)을 기다리는 동안 동시에 해 둔다
+    # 대상 기사 불러오기(DB)는 이미지 처리를 기다리는 동안 동시에 한다
     targets_task = asyncio.create_task(asyncio.to_thread(timed_call, load_targets))
     if describe_images:
         with timing.timed("이미지 설명(VLM)") as t:
@@ -404,7 +384,7 @@ async def index_topic(
         built = await build_article_chunks(list(targets.values()), image_chunks)
         t.note = f"기사 {len(built)}건, 청크 {sum(len(c) for c in built.values())}개 (기사별 요청을 동시에)"
     with timing.timed("청크 저장(DB)") as t:
-        # 모든 기사의 청크를 모아서 한 번에
+        # 모든 기사의 청크를 모아서 한 번에 저장한다
         await asyncio.to_thread(db.save_chunks_many, list(built.items()))
         t.note = f"기사 {len(built)}건 (한 번에)"
     for chunks in built.values():

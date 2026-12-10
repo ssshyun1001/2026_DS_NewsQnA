@@ -1,30 +1,8 @@
 """
-많이 보도된 기사: 수집한 기사 중 중복(비슷한 기사)이 가장 많이 묶인 대표 기사 Top N + 한 줄 요약
+비슷한 기사가 많이 묶인 순서대로 대표 기사 상위 N개를 고른다.
 
-2단계 중복 제거에서 "비슷한 기사"는 대표 기사 하나에 묶인다 (article_topics.duplicate_of / FilterOutcome.duplicates).
-묶인 기사가 많다 = 여러 언론사가 같은 내용을 보도했다 = 그 기간의 주요 이슈로 본다.
-
-    top_duplicated_db(topic_id, period_days)      DB 버전: article_topics에서 센다
-    top_duplicated(articles, duplicates, pool)    메모리 버전: {중복 link: 대표 link}에서 센다
-    summarize(hot)                                기사마다 한 줄 요약을 채운다 (LLM 없이, 아래)
-
-## 한 줄 요약: 묶음이 공통으로 쓴 문장 고르기 (LLM 0번)
-
-여러 언론사가 같은 사건을 쓰면, 핵심 사실(누가 · 무엇을)에 쓰는 단어는 거의 모든 기사에 나오고
-각 언론사가 덧붙인 배경 · 해설은 그 기사에만 나온다. 그래서 대표 기사 앞 몇 문장 중에서
-"같은 묶음의 다른 기사들도 쓴 단어"를 가장 많이 담은 문장을 고른다.
-
-    1) 후보 문장   대표 기사 본문 앞 CANDIDATE_SENTENCES문장 (Kiwi 문장 분리). 기자명 · 매체 머리말을 떼고,
-                   "~다."로 끝나는 문장만 남긴다. 너무 짧거나 긴 문장, 연락처 · 저작권 · 방송 대본 문장은 뺀다
-    2) 단어        명사를 뽑는다 (filtering.extract_nouns, 중복 제거와 같은 Kiwi). 고유명사 · 영문은 1, 일반명사는 0.5
-    3) 공통도      그 단어가 묶음의 다른 기사(제목 + 앞부분) 중 몇 %에 나오나
-    4) 흔함 빼기   Top N 묶음 전체에 다 나오는 단어(검색어 "애플" 등)는 IDF로 낮춘다 → 묶음마다 다른 사건을 가리키는 단어가 남는다
-    5) 점수        Σ(품사 가중치 × 공통도 × IDF) / (문장의 단어 수)^0.3: 긴 문장이 단어 수로만 이기지 않게
-
-결과는 기사에 실제로 있는 문장 그대로라서 지어낸 내용이 없고, 같은 입력이면 항상 같은 문장이 나온다.
-고를 문장이 없으면 요약을 비워 둔다 (화면은 제목 · 링크만).
-
-웹 화면(web.py)의 "3 수집·필터링"과 "4 질문하기" 사이에 보여 준다.
+한 줄 요약은 같은 묶음의 다른 기사에도 자주 등장하는 단어를 기준으로
+대표 기사 앞부분에서 한 문장을 고른다. 적절한 문장이 없으면 요약은 비워 둔다.
 """
 from __future__ import annotations
 
@@ -44,9 +22,6 @@ SUMMARY_MAX_CHARS = 120                # 한 줄 요약 길이 상한 (화면에
 CANDIDATE_SENTENCES = 5                # 대표 기사 본문 앞 몇 문장에서 고를지 (뉴스는 핵심을 앞에 쓴다)
 MEMBER_LEAD_SENTENCES = 3              # 묶음의 다른 기사는 제목 + 앞 몇 문장으로 단어를 센다
 MIN_SENTENCE_CHARS = 20                # 이보다 짧은 문장은 후보에서 뺀다 ("세 기업의 전략은 다르다." 같은 연결 문장)
-# 이보다 긴 문장도 뺀다: 부제목 여러 줄이 마침표 없이 첫 문장에 붙은 덩어리 (실제 192자: "변곡점 맞는 서울집값
-# 강남권 집값 급격히 떨어지며 … 세부담에 집값 더 조정될 수도 …"). 단어가 많아 점수로는 걸러지지 않는다.
-# 실제 기사 첫 문장은 대부분 120자 안팎이고 긴 것은 160자 정도라 여유를 둔다.
 MAX_SENTENCE_CHARS = 180
 WORD_TAGS = ("NNP", "SL", "NNG")       # 뽑을 품사: 고유명사 · 영문 · 일반명사
 TAG_WEIGHT = {"NNG": 0.5}              # 일반명사는 절반만 (고유명사가 사건을 더 잘 가리킨다). 나머지는 1
@@ -108,8 +83,7 @@ def top_duplicated_db(topic_id: int, period_days: Optional[int] = None, limit: i
 def top_duplicated(articles: list[Article], duplicates: dict[str, str], limit: int = TOP_N,
                    pool: Iterable[Article] = ()) -> list[HotArticle]:
     """[메모리 버전] articles(질문에 쓰는 대표 기사) 중 중복이 많이 묶인 순으로 limit건.
-    duplicates = {중복 기사 link: 대표 기사 link} (FilterOutcome.duplicates).
-    pool: 중복 기사까지 포함한 수집 기사 전체: 묶인 기사들의 제목 · 본문(members)을 여기서 찾는다."""
+    duplicates = {중복 기사 link: 대표 기사 link} (FilterOutcome.duplicates)."""
     counts = Counter(duplicates.values())
     by_link = {a.link: a for a in pool}
     members: dict[str, list[tuple[str, str]]] = {}
@@ -142,24 +116,18 @@ _BYLINE_RE = re.compile(r"^.*(?:\[[^\]]*(?:기자|특파원)[^\]]*\]"
 #   □ ☎ "* 아래 텍스트는 실제 방송 내용과 차이가 있을 수 있으니 …": 라디오 대본 머리말 (방송일시 · 진행 · 전화 목록)
 _SKIP_RE = re.compile(r"@|무단\s*전재|재배포|저작권|ⓒ|©|▶|◆|■|□|☎|사진\s*=|\[사진\]|=\s*연합뉴스\)"
                       r"|방송\s*내용과\s*차이|^[가-힣A-Za-z]{1,6}\s*:")
-# 본문 맨 앞에 붙은 사진 설명: "▲ 당근 CI © 당근 지역생활 커뮤니티 당근은 …" → "© 출처" 뒤부터 문장으로 본다.
-#   "©"가 있다고 문장을 통째로 빼면 기사의 리드(가장 중요한 첫 문장)가 빠질 수 있다.
-#   "ⓒ 뉴스1 무단전재 …" 같은 저작권 줄은 잘라도 "무단 전재"가 남아 _SKIP_RE로 그대로 빠진다.
+# 본문 맨 앞에 붙은 사진 설명: "▲ 당근 CI © 당근 지역생활 커뮤니티 당근은 …" → "© 출처" 뒤부터 문장으로 본다
 _CAPTION_RE = re.compile(r"^.*[©ⓒ]\s*\S+\s+")
 # 뉴스 문장의 끝: "~다." (뒤에 닫는 따옴표 · 괄호가 붙을 수 있음). 이렇게 끝나지 않는 조각은 후보에서 뺀다
-#   (예: "YTN 라디오(FM 94.5) [YTN 해!", "사진=서울여대 … 총장.", 표 · 목록 줄)
 _DECLARATIVE_END_RE = re.compile(r"다\.[\"'”’)\]]*$")
-# Kiwi가 한 문장으로 묶은 것 안에 "~다. "가 또 있으면 거기서 한 번 더 나눈다.
-#   예: "…세미나를 연다. 「K-컬처 수출 50조 달성을 위한 정부의 역할」" → 리드 "…세미나를 연다."가 따로 후보가 된다
-#   (나누지 않으면 "~다."로 끝나지 않아 리드가 후보에서 빠진다)
+# Kiwi가 한 문장으로 묶은 것 안에 "~다. "가 또 있으면 한 번 더 나눈다 (안 나누면 "~다."로 끝나지 않아 리드가 빠진다).
 _SENTENCE_END_SPLIT_RE = re.compile(r"(?<=다\.)\s+|(?<=다\.[\"'”’)\]])\s+")
 # 문장을 나눌 본문 앞부분 길이 (앞 몇 문장만 쓰므로 전체를 나누지 않는다. 문장 하나는 길어야 200자 안팎)
 SPLIT_CHARS_PER_SENTENCE = 250
 
 
 def _sentences(text: str, n: int) -> list[str]:
-    """본문 앞 n문장. Kiwi 문장 분리기로 나눈다: 따옴표 안의 "!" "?"("'장한, 나!' 특집으로 꾸며졌다.")에서
-    끊지 않는다 (마침표 기준으로 나누면 "…누가 밥 살까?"처럼 문장 중간이 잘렸다)."""
+    """본문 앞 n문장. Kiwi 문장 분리기로 나눈다: 따옴표 안의 "!" "?"("'장한, 나!' 특집으로 꾸며졌다.")에서 끊지 않는다."""
     from qupict.prepare.filtering import get_kiwi
 
     if not (text or "").strip():
@@ -230,10 +198,9 @@ def _one_line(text: str) -> str:
 
 def summarize(hot: list[HotArticle]) -> list[HotArticle]:
     """기사마다 한 줄 요약(summary)을 채운다. LLM을 부르지 않는다 (위 설명).
-    IDF는 Top N 묶음 전체(대표 + 묶인 기사)를 한 문서 집합으로 보고 계산한다:
-    idf = log((1 + 문서 수) / (1 + 그 단어가 나온 문서 수)) + 1 (filtering.noun_tfidf와 같은 식).
-    고를 문장이 없으면(방송 대본 · 표처럼 "~다."로 끝나는 문장이 없는 기사) summary를 비워 둔다 →
-    화면은 제목 · 링크만 보여 준다. 네이버 요약문은 "…"로 이어 붙인 조각이라 대신 쓰지 않는다."""
+    IDF는 Top N 묶음 전체(대표 + 묶인 기사)를 문서 집합으로 보고 계산한다 (filtering.noun_tfidf와 같은 식).
+    고를 문장이 없으면(방송 대본 · 표처럼 "~다."로 끝나는 문장이 없는 기사) 비워 두고, 화면은 제목 · 링크만 보여 준다.
+    네이버 요약문은 "…"로 이어 붙인 조각이라 대신 쓰지 않는다."""
     if not hot:
         return hot
     docs = [_member_doc(t, c) for h in hot for t, c in [(h.title, h.content), *h.members]]
