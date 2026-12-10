@@ -4,7 +4,7 @@
 필터링에서 '관련'·'보류' 판정을 받은 기사만 질문 답변에 쓸 수 있게 준비한다.
 
   1) 이미지 → 글   둘 중 하나 (결과는 모두 기사 문서의 images.{이미지}.llm_description에 저장)
-                   - OCR(EasyOCR): 이미지 속 글자를 읽는다. LLM 비용 0. 서비스 기본 (qupict/prepare/ocr.py)
+                   - OCR(EasyOCR 또는 Google Cloud Vision API): 이미지 속 글자를 읽는다. LLM 비용 0. 서비스 기본 (qupict/prepare/ocr.py)
                    - VLM: LLM이 기사 이미지를 2~3문장으로 설명한다. 이미지 주소를 그대로 넘기고,
                      실패하면 파일을 내려받아 보낸다 (파일은 저장하지 않음)
   2) 청크 나누기   본문을 약 500자씩, 문장 단위로 자른다 (앞 청크의 마지막 문장을 겹쳐서 문맥 유지)
@@ -201,7 +201,7 @@ class IndexResult:
     body_chunks: int = 0
     image_chunks: int = 0
     images_described: int = 0
-    images_failed: int = 0       # 내려받기·설명 실패 (VLM은 다음 실행 때 다시 시도, OCR은 다시 안 읽음)
+    images_failed: int = 0       # 내려받기·설명 실패 (VLM · Vision API 요청 실패는 다음 실행 때 다시 시도, 내려받기 실패 · EasyOCR은 다시 안 읽음)
     images_no_text: int = 0      # OCR로 읽었지만 글자가 없던 이미지 (인물·현장 사진 등)
 
     def summary(self) -> str:
@@ -217,7 +217,7 @@ def described_images(article_links: list[str]) -> dict[str, list[tuple[str, str]
     (이미지 행은 db.described_image_rows가 읽는다)
     """
     from qupict.core import db
-    from qupict.prepare.ocr import OCR_MODEL_NAME, ocr_text_chunk
+    from qupict.prepare.ocr import OCR_MODEL_NAMES, ocr_text_chunk
 
     if not article_links:
         return {}
@@ -226,7 +226,7 @@ def described_images(article_links: list[str]) -> dict[str, list[tuple[str, str]
     for r in rows:
         if not r["llm_description"]:
             continue
-        if r.get("described_model") == OCR_MODEL_NAME:
+        if r.get("described_model") in OCR_MODEL_NAMES:      # EasyOCR · Vision API로 읽은 글자
             text = ocr_text_chunk(r["caption"], r["llm_description"])
         else:
             text = image_chunk_text(r["caption"], r["llm_description"])
@@ -291,6 +291,8 @@ async def _ocr_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tuple[s
 
     - 기사당 MAX_IMAGES_PER_ARTICLE장까지 (이전 실행에서 처리한 장수도 센다)
     - 글자가 없거나 내려받지 못한 이미지는 ""로 저장한다 → 다음 실행 때 같은 이미지를 다시 읽지 않는다
+    - Vision API 요청이 실패한 이미지(할당량 초과 · 권한 등)는 저장하지 않는다 → 다음 실행 때 다시 읽는다 (실패 수에 셈)
+    - 엔진별로 ocr.concurrency()장씩 동시에 읽는다 (EasyOCR 1장, Vision API 8장)
     - 이미지 파일은 메모리에서만 쓰고 저장하지 않는다
     """
     from qupict.core import db
@@ -317,20 +319,34 @@ async def _ocr_topic_images(topic_id: int, statuses: tuple[str, ...]) -> tuple[s
     saved: list[tuple[str, str]] = []
     changed: set[str] = set()
     with_text = no_text = failed = 0
+    downloaded = []
     for link, imgs in per_article.items():
         for img, file in zip(imgs, files[link]):
             if file.data is None:
                 failed += 1
                 saved.append((img.image_id, ""))
-                continue
-            text = await asyncio.to_thread(ocr.read_image_text, file.data)
-            saved.append((img.image_id, text))
-            if text:
-                with_text += 1
-                changed.add(link)
             else:
-                no_text += 1
-    await asyncio.to_thread(db.save_image_descriptions, saved, ocr.OCR_MODEL_NAME)
+                downloaded.append((link, img, file.data))
+
+    semaphore = asyncio.Semaphore(ocr.concurrency())
+
+    async def read(data: bytes) -> str | None:
+        async with semaphore:
+            return await asyncio.to_thread(ocr.read_image_text, data)
+
+    texts = await asyncio.gather(*(read(data) for _, _, data in downloaded))
+    for (link, img, _), text in zip(downloaded, texts):
+        if text is None:                                # 요청 실패: 저장하지 않고 다음 실행 때 다시
+            failed += 1
+            continue
+        saved.append((img.image_id, text))
+        if text:
+            with_text += 1
+            changed.add(link)
+        else:
+            no_text += 1
+    if saved:
+        await asyncio.to_thread(db.save_image_descriptions, saved, ocr.model_name())
     return changed, with_text, no_text, failed
 
 
