@@ -2,7 +2,6 @@
 DB 파이프라인 묶음: 0~5단계를 topic(검색어 × 고른 의미) 단위로 이어서 실행한다
 
 admin.py(서비스 DB 관리)와 evaluate.py(평가)의 명령들이 이 파일의 함수를 부른다.
-(서비스 run.py는 이 파일을 거치지 않고 단계 함수를 직접 부른다)
 
   choose_topic(query)        검색어 → LLM 의미 후보에서 고르기 → topic 저장   [0단계, 새 대상 추가]
   stored_topics(query)       DB에 저장된 topic 목록 (일괄 명령의 대상)
@@ -29,7 +28,6 @@ from qupict.prepare.sense import choose_sense_interactively, load_sense_candidat
 DEFAULT_PERIOD_DAYS = 30
 LABEL_PER_TARGET = 150          # 대상당 정답 라벨 수: 중복 제거 후 최신 대표 기사 150건
 COLLECT_MAX_PER_TARGET = 300    # 대상당 수집 상한: 본문 실패·중복을 빼고도 대표 기사가 150건 남게
-                                # (강남 30일 검색 후보 약 295건 기준. 모자라면 collect-all이 알려 준다)
 
 
 # ---------------------------------------------------------------------------
@@ -57,11 +55,7 @@ def topic_label(record: db.TopicRecord) -> str:
 
 
 def resolve_topic(record: db.TopicRecord) -> tuple[int, SelectedSense]:
-    """저장된 topic의 기준(정의·별칭·연관어·배제어)을 LLM 의미 후보 값으로 다시 맞춰 저장한다. (topic id, 고른 의미)
-
-    예전에 사람이 적은 값(지금은 지운 targets.yaml)이 DB topic에 남아 있어도 여기서 LLM 값으로 바뀐다.
-    후보에서 같은 이름을 못 찾으면(직접 입력한 의미 등) 저장된 기준을 그대로 쓴다.
-    """
+    """같은 이름의 의미 후보가 있으면 저장된 기준을 갱신하고, 없으면 기존 기준을 쓴다."""
     candidates, _ = load_sense_candidates(record.selected.query)
     selected = select_sense_by_name(candidates, record.selected.sense.name)
     if selected is None or selected.sense.name != record.selected.sense.name:
@@ -75,9 +69,9 @@ def resolve_topic(record: db.TopicRecord) -> tuple[int, SelectedSense]:
 
 @dataclass
 class CollectTargetResult:
-    """collect-all 한 대상의 결과: 수집 + 중복 제거 후 대표 기사 수 (라벨 150건이 되는지 바로 보이게)"""
+    """collect-all 한 대상의 결과: 수집 + 중복 제거 후 대표 기사 수"""
     collected: CollectResult
-    duplicates: int         # 이번에 새로 중복으로 표시한 기사
+    duplicates: int         # 이번 수집에서 새로 중복 표시한 기사 수
     representatives: int    # 중복이 아닌 기사 = 라벨 붙일 후보
     max_articles: int       # 이번 수집 상한
 
@@ -89,7 +83,7 @@ class CollectTargetResult:
         text = (f"{self.collected.summary()} → 중복 {self.duplicates}건 표시, "
                 f"대표 기사 {self.representatives}건")
         if self.representatives < LABEL_PER_TARGET:
-            # 상한까지 찼으면 검색 결과는 더 있다 → 상한을 올린다. 상한보다 적게 찾았으면 기간 안 기사가 부족하다
+            # 수집 상한에 닿았으면 건수를, 그보다 적게 찾았으면 기간을 늘리도록 안내한다.
             hint = "--max를 늘려" if self.collected.searched >= self.max_articles else "--days를 늘려"
             text += (f"  [부족] 라벨 목표 {LABEL_PER_TARGET}건보다 {LABEL_PER_TARGET - self.representatives}건 적음"
                      f" ({hint} 다시 수집하면 이어서 채움)")
@@ -115,7 +109,6 @@ async def index_target(record: db.TopicRecord, describe_images: bool = True) -> 
 
 # ---------------------------------------------------------------------------
 # 현황 · 라벨링용 조회
-#   실제 조회는 db.py가 한다 (topic_status_rows · representative_count · count_pending · label_rows)
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -131,7 +124,7 @@ class TopicStatus:
     llm_irrelevant: int
     llm_hold: int
     labeled: int           # 사람이 정답 라벨을 붙인 기사 (중복 제외)
-    to_label: int          # 라벨을 붙일 기사 (중복 제외)
+    to_label: int          # 라벨링 대상 전체 대표 기사 수 (완료분 포함)
     chunked: int           # 청크가 있는 기사
 
 
@@ -153,29 +146,23 @@ class LabelItem:
 
 
 def count_representatives(topic_id: int) -> int:
-    """중복이 아닌 기사 수 (= 라벨 붙일 후보)."""
     return db.representative_count(topic_id)
 
 
 @dataclass
 class PendingWork:
     """수집 뒤 topic에 남은 일 (count_pending). 둘 다 0이면 판정·인덱싱을 건너뛰어도 된다."""
-    unjudged: int     # 판정이 비어 있는 기사 (새 기사 + 판정을 아직 못 받은 중복 기사) → filter_topic 대상
-    unindexed: int    # 질문에 쓰는 판정인데 청크가 없는 대표 기사 → index_topic 대상
+    unjudged: int     # 판정이 없는 기사 수 (중복 기사 포함)
+    unindexed: int    # 인덱싱 대상이지만 아직 청크가 없는 대표 기사 수
 
 
 def count_pending(topic_id: int, statuses: tuple[str, ...] = ("관련", "보류")) -> PendingWork:
-    """판정·인덱싱할 기사가 남았는지 개수만 센다 (DB 조회 1번: topic 연결 문서만 읽고 기사 본문은 안 읽는다).
-
-    filter_topic · index_topic은 할 일이 0건이어도 topic 기사 전체(임베딩 포함)를 불러와서 1초 넘게 걸린다.
-    같은 검색어를 다시 준비할 때는 대부분 새 기사가 없으므로, 먼저 세어 보고 0건인 단계는 부르지 않는다 (run.prepare_topic).
-    statuses는 indexing.INDEX_STATUSES와 같게 둔다."""
+    """기사 본문을 읽기 전에 남은 작업을 세어 불필요한 필터링과 인덱싱을 건너뛸 수 있게 한다."""
     return PendingWork(*db.count_pending(topic_id, statuses))
 
 
 def articles_to_label(topic_id: int, include_labeled: bool = False,
                       limit: int | None = None) -> list[LabelItem]:
-    """정답 라벨을 붙일 기사 (중복으로 표시된 기사는 대표 기사만 보면 되므로 뺀다). 발행일 최신순.
-    limit: 최신 기사부터 이 개수만 (라벨 150건 목표에서 남은 개수)"""
+    """대표 기사를 발행일 최신순으로 가져온다. 기본값은 아직 라벨이 없는 기사만 포함한다."""
     return [LabelItem(r["link"], r["title"], r["press"], r["pub_date"], r["search_term"],
                       r["description"], r["content"]) for r in db.label_rows(topic_id, include_labeled, limit)]
