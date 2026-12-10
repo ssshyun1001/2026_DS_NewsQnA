@@ -4,7 +4,7 @@
 항목마다 "상황 → 선택지 → 정할 것" 순서이고, 결정이 나면 `결정` 칸을 채워 주세요.
 
 - **A. 서비스 · 코드**: OCR 방식 등 서비스 동작에 대한 결정
-- **B. 코드 정리(CLEANUP.md)**: 정리 목록 중 아직 남은 결정
+- **B. 코드 정리**: 정리 목록 중 아직 남은 결정
 - **C. 공유만**: 상의 없이 고쳐도 되는 버그 (누가 고칠지만 정하면 됨)
 - **D. 12-07 구조 변경 안내**: 폴더 · 파일 이름이 바뀐 것 (작업 중인 브랜치가 있으면 꼭 확인)
 
@@ -136,9 +136,9 @@
 
 ---
 
-## B. 코드 정리 (CLEANUP.md)
+## B. 코드 정리
 
-`docs/CLEANUP.md`에서 **상의가 필요한 것으로 남은 항목**과, 이번 확인에서 새로 나온 정리 결정입니다.
+코드 정리 목록(예전 `docs/CLEANUP.md`, 12-10부터 [PROGRESS.md](PROGRESS.md) 2026-11-27 항목)에서 **상의가 필요한 것으로 남은 항목**과, 이번 확인에서 새로 나온 정리 결정입니다.
 
 ### B-1. `docs/CLEANUP.md` 지우기
 
@@ -160,18 +160,19 @@
 
 **정할 것**
 
-- [ ] 1 / 2
+- [x] 1 / 2
 
-결정:
+결정: 1 (12-10). 내용은 PROGRESS.md 2026-11-27 항목의 "코드 정리 목록"으로 옮기고 CLEANUP.md는 삭제. PROGRESS · README에서 가리키던 곳도 고침
 
 ### B-2. `docs/STRUCTURE.md` 지우기 · 고치기
 
 **상황**
 
 - 내용이 오래됐습니다.
-  - 제목이 "실험 전까지"입니다. (12-07에 폴더 구조의 `qupict/` · `evaluation/` 부분과 지운 `qa_set.yaml` 표기만 고침)
+  - 12-07에 폴더 구조의 `qupict/` · `evaluation/` 부분과 지운 `qa_set.yaml` 표기만 고침.
+    12-10에 지난 경과("실험 전까지" 제목, 기존 파일 → 새 파일 표, PostgreSQL 시절 "DB 담당에게")는 PROGRESS.md로 옮김
   - 실행 파일 중 `web.py` · `admin.py` · `evaluate.py` 설명이 빠져 있습니다.
-  - "DB 담당에게" 부분은 PostgreSQL 시절 내용입니다(`TEXT[]`, `JSONB`). 지금은 Firestore입니다.
+  - "실행" 부분의 `python run.py senses / collect / filter / index`는 지금 `run.py`에 없는 명령입니다.
 - 대부분은 README와 겹칩니다(폴더 구조, DB 컬렉션 표).
 - **STRUCTURE.md에만 있는 내용**은 "정해 둔 규칙" 목록입니다: 기사는 link 기준 한 번만 저장, 중복은 `duplicate_of` 하나로 표시,
   판정(`status`)과 정답 라벨(`label`)은 따로, 임베딩 차원을 바꾸면 `db.EMBEDDING_DIM`과 벡터 인덱스도 바꿔야 함 등.
@@ -196,7 +197,7 @@
 
 | 항목 | 출처 | 상황 | 정할 것 | 결정 |
 | --- | --- | --- | --- | --- |
-| `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv` | CLEANUP 2번 | 어디서도 읽거나 언급하지 않는 실험 A 판정 근거 표(279행). 만든 스크립트도 없음. 12-06에 "팀원과 이야기한 뒤 삭제"로 정함 | 지울지, 실험 A 판정 근거 자료로 남길지 (남기면 README나 PROGRESS에 무엇인지 한 줄 설명) | |
+| `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv` | 코드 정리 목록 2번 (PROGRESS 11-27) | 어디서도 읽거나 언급하지 않는 실험 A 판정 근거 표(279행). 만든 스크립트도 없음. 12-06에 "팀원과 이야기한 뒤 삭제"로 정함 | 지울지, 실험 A 판정 근거 자료로 남길지 (남기면 README나 PROGRESS에 무엇인지 한 줄 설명) | |
 | 배포 이미지의 torch · easyocr | 새로 발견 | 서버에서 OCR을 끈 상태인데 `Dockerfile`과 `requirements.txt`로 계속 설치함 | A-1 결정에 따름 | |
 
 ---

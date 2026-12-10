@@ -20,10 +20,10 @@
 
 ### 남은 일
 
-- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, CLEANUP · STRUCTURE 문서 정리, 버그 담당)
+- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, STRUCTURE 문서 정리, 버그 담당)
 - [ ] **불필요한 코드 정리**
   - 지운 것: `old/` · `check_old.py` · `tools/migrate_supabase_to_firestore.py`(11-27), `requirements.txt`의 `pyyaml` · `web.py` 안 쓰는 `when` 변수 · `db.close_pool()` · `ocr.uses_gpu()` · `db.save_image_description` · `db.save_chunks`(12-06), `concurrency.py` 주석 Firestore 기준으로 수정(12-06)
-  - 결과 파일: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제. 나머지는 유지 (`docs/CLEANUP.md` 2번 → 12-07부터 `docs/DISCUSSION.md` B-3에서 상의)
+  - 결과 파일: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제. 나머지는 유지 (11-27 "코드 정리 목록" 2번 → 12-07부터 `docs/DISCUSSION.md` B-3에서 상의)
 - [ ] **GCP 설정**: Artifact Registry 정리 규칙(최근 2개만), $1 예산 알림, Cloud Run에 남은 `DATABASE_URL` · `POSTGRES_PASSWORD` 지우기
 - [ ] **골든셋에서 검색으로 못 맞추는 30문항**: 그대로 둘지 / 빼고 평가할지 / 그 의미 topic을 다시 수집할지. isplus 근거 줄은 CSV 의미 수정
 - [ ] **`서울여자대학교` 수집**: 골든셋 31문항이 이 검색어
@@ -32,6 +32,16 @@
 - [ ] 언론사 기사 본문 · 이미지 수집 허용 여부 확인
 
 ---
+
+## 2026-12-10: CLEANUP.md · STRUCTURE.md의 경과 기록을 이 로그로 합침
+
+- `docs/CLEANUP.md`(코드 정리 목록)의 내용을 2026-11-27 항목 아래 "코드 정리 목록"으로 옮기고 파일은 삭제 ([DISCUSSION.md](DISCUSSION.md) B-1)
+- CLEANUP.md를 가리키던 곳(이 로그의 "남은 일" · 12-06 제목, README `docs/` 설명, DISCUSSION B)을 고침
+- `docs/STRUCTURE.md`에서 지난 경과만 옮기고, STRUCTURE.md에는 지금 구조 설명만 남김
+  - "기존 파일 → 새 파일" 표 → 2026-11-04 ~ 06 항목
+  - "DB 담당에게: 0단계에서 저장할 값" (PostgreSQL 시절 제안) → 2026-11-07 항목 "팀 공용 DB"
+  - 예전 "검증 키워드" 자리를 의미 이름이 대신한다는 설명 → 2026-11-09 항목 "JSON 라벨링"
+  - 제목의 "(실험 전까지)", "웹사이트와 실험은 나중에 추가합니다", "(2026-11-16에 없앰)" · "(2026-11-16 Supabase에서 옮김)" 같은 날짜 꼬리표 삭제 (해당 기록은 11-16 항목에 이미 있음)
 
 ## 2026-12-07: 코드 검토, qupict · 실험 폴더 · 결과 파일 정리, 팀 상의 목록
 
@@ -125,7 +135,7 @@
 | 11-16 | `web.py` 같은 topic 준비 대기 | 3명이 동시에 같은 대상을 준비할 때 각자 다시 수집하면 25 · 38 · 40초 → 먼저 시작한 준비를 기다림 |
 | 11-16 | `web.py` Top 5 | 3명 동시 Top 5 요약 약 12초 → 별도 스레드로 |
 
-## 2026-12-06: 코드 정리 (`docs/CLEANUP.md` 2~4번)
+## 2026-12-06: 코드 정리 (11-27 "코드 정리 목록" 2~4번)
 
 - **지운 코드**: `web.py`의 안 쓰는 `when` 변수, `db.close_pool()`, `ocr.uses_gpu()`, 테스트만 쓰던 `db.save_image_description` · `db.save_chunks`(테스트는 `save_image_descriptions` · `save_chunks_many`로 바꿈), `requirements.txt`의 `pyyaml`
 - **화면 상태 줄**: DB 기사로 먼저 답할 때 `DB에 저장된 기사 N건으로 먼저 답합니다.` → `11월 16일까지 수집한 기사로 먼저 답합니다.` (`/api/jobs` 응답에 `db_collected` 추가)
@@ -147,6 +157,65 @@
 - **`.env.example`**: `OPENAI_CHAT_MODEL` `claude-haiku-5-5` → `gemini-3.5-flash-lite` (실제 서비스 모델과 맞춤)
 - **PROGRESS.md**: 팀 공유용 안내 문서 → 날짜별 개발 로그로 재구성 (이 문서)
 - PROGRESS ↔ git 대조: 11-19~27 커밋 내용 · 날짜와 문서 기록이 일치함을 확인
+
+### 코드 정리 목록 (11-27 작성, 12-06 갱신, 12-07 완료 확인)
+
+예전 `docs/CLEANUP.md`의 내용입니다 (12-10에 이 로그로 옮기고 파일은 삭제). 경로는 12-07 구조 변경 뒤의 새 위치로 적었습니다.
+상의 항목(`20261112_expA_llm_verdict_reasons.csv`)을 빼면 모두 끝났고, 그 항목은 [DISCUSSION.md](DISCUSSION.md) B-3에서 정합니다.
+
+- 불필요한 파일 · 코드를 정리하기 전에 팀이 같이 보던 체크리스트
+- 확인 방법: git에 올라간 모든 파일을 대상으로 import · 파일 이름 참조를 검색. 깨진 import는 없음
+- **서비스 코드(`qupict/`, `web.py`, `run.py`, `admin.py`, `web/`)에는 지울 파일이 없음.** 정리 대상은 실험 · 예전 코드 쪽
+- 정리한 뒤에는 `python tests/run_offline.py`로 확인
+
+**1. 지워도 되는 파일**
+
+| 파일 | 이유 | 같이 할 일 |
+| --- | --- | --- |
+| `old/` 4개 (`_common.py`, `debug_similarity.py`, `eval_filter.py`, `eval_retrieval.py`) | 어디서도 import하지 않음. 다른 코드의 "여기서 옮겼다" 주석에만 이름이 남아 있음. 기능은 `evalset/` · `experiments/`로 옮겨짐 | `evaluation/filtering/build_labeled_set.py` · `evaluation/retrieval/similarity.py` 주석, `docs/STRUCTURE.md`의 `old/` 설명 정리 |
+| `tests/offline/check_old.py` | `old/`만 시험함 | 테스트가 19 → 18묶음 → README · PROGRESS 숫자 수정 |
+| `tools/migrate_supabase_to_firestore.py` | Supabase → Firestore 이전용 일회성 도구. 이전은 끝났고 `psycopg`가 requirements에 없어 지금은 실행도 안 됨 | README 구조 · `.dockerignore`의 `tools/` 줄 정리 |
+| `evaluation/retrieval/qa_set_hyde_hybrid.csv` | `qa_set.csv`와 **내용이 완전히 같음** (BOM · 줄바꿈만 다름) | `exp_b_hyde_hybrid.py`가 `qa_set.csv`를 읽도록 바꾼 뒤 삭제 |
+| `evaluation/filtering/results/exp_a_filtering_20261111_0009.csv/json` | 3개 검색어만 라벨링했을 때의 중간 결과. 최종 결과는 `20261113_expA_filtering_6methods` | 없음 |
+
+**2. 정해야 할 파일 (12-06 결정)**
+
+| 파일 | 상황 | 결정 |
+| --- | --- | --- |
+| `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv` | 어디서도 읽거나 언급하지 않음. 실험 A의 사람 라벨 · 모델 판정 · 판정 근거 표 (279행). 만든 스크립트는 없음 | 팀원과 이야기한 뒤 삭제 (DISCUSSION B-3) |
+| `evaluation/filtering/results/llm_cache.json` | 실험 A를 다시 돌릴 때 LLM 비용을 0으로 만드는 캐시 | 유지 |
+| `evaluation/retrieval/results/20261116_expB_retrieval_base_hyde_multiquery` · `20261116_expB_retrieval_base_hyde_reranker` | PROGRESS 실험 B 표 / README Reranker 수치의 출처 | 유지 |
+| `evaluation/retrieval/exp_b_hyde_hybrid.py` | 최종 검색 방식을 정한 실험. BM25를 직접 구현(`BM25Index`, `tokens`, `fuse`)해서 `qupict/answer/bm25.py`와 겹침 | 유지. 실험 당시 코드 그대로 둔다 (`exp_b_image.py`도 이 파일을 씀) |
+| `evaluation/benchmark.py` | 11-10 속도 측정 도구 | 유지. Firestore 기준으로 고침 (설명 · 5단계 DB 왕복, 예전 코드 호환 부분 삭제) |
+| `evaluation/filtering/check_dedup.py` | 중복 제거 확인용 단독 도구 | 유지 |
+
+**3. 파일 안에서 정리할 코드**
+
+| 위치 | 내용 | 상태 |
+| --- | --- | --- |
+| `web.py` `_open_from_db` | 만들기만 하고 안 쓰는 `when` 변수, 바로 아래 `log(f"...")`의 불필요한 `f` | 완료 |
+| `web/app.js` 상태 줄 | `DB에 저장된 기사 N건으로 먼저 답합니다.` → `11월 16일까지 수집한 기사로 먼저 답합니다.` (서버가 `db_collected`로 날짜를 보냄) | 완료 |
+| `qupict/core/db.py` `close_pool()` | 예전 PostgreSQL 호환용 빈 함수, 호출하는 곳 없음 | 완료 |
+| `qupict/prepare/ocr.py` `uses_gpu()` | 호출하는 곳 없음 | 완료 |
+| `qupict/core/db.py` `save_image_description` · `save_chunks` | 테스트만 부름. 테스트를 `save_image_descriptions` · `save_chunks_many`로 바꾸고 삭제 | 완료 |
+| `qupict/utils/concurrency.py` 맨 위 주석 | Supabase 기준 설명 → Firestore 기준. `DB_PARALLEL = 4`는 다시 재지 않고 그대로 둠 | 완료 |
+| 메모리 모드 (`retrieve_relevant_articles`) | DB 설정이 없을 때만 쓰도록 바꿈 (`run.py --memory`, 웹 `memory` 요청 삭제). 검색에 LLM을 쓰지 않게 HyDE · Multi-Query 기본값을 끔. 서비스(DB 모드)는 그대로 Hybrid | 완료 |
+| `requirements.txt` `pyyaml` | import하는 곳 없음 | 완료 |
+
+**4. 설정**
+
+| 위치 | 내용 | 상태 |
+| --- | --- | --- |
+| `.dockerignore` | 로컬 가상환경 폴더 `venv/` 추가 (Cloud Build는 git 기준이라 배포에는 영향 없음) | 완료 |
+
+**체크리스트**
+
+- [x] 1. 지워도 되는 파일 삭제 + 같이 할 일
+- [x] 2. 정해야 할 파일 결정 (`20261112_expA_llm_verdict_reasons.csv`만 팀원과 이야기한 뒤 삭제)
+- [x] 3. 코드 정리
+- [x] 4. `.dockerignore`에 `venv/` 추가
+- [x] `python tests/run_offline.py` 통과 확인 (18묶음)
+- [x] README · PROGRESS의 테스트 수 · 폴더 구조 갱신 (12-07 확인: PROGRESS 18묶음, README 폴더 구조에 `old/` · `tools/` 없음)
 
 ## 2026-11-19: 답변 안내에서 기사 수 빼기
 
@@ -414,7 +483,7 @@
 ## 2026-11-09: 실행 파일 분리, JSON 라벨링, 의미 기반 검색
 
 - **실행 파일 분리** (`c594793`): `run.py`(서비스) / `admin.py`(DB 관리: collect · collect-all · filter-all · index-all · status · init-db) / `evaluate.py`(평가: label · make-qa · exp-a · exp-b · sim). 예전 명령을 치면 옮긴 곳을 알려 줌
-- **JSON 라벨링** (`056975a`): `evaluation/filtering/build_labeled_set.py`가 검색어를 계속 받아 라벨링 (검색어 → 기간 → 의미 → 수집 → 중복 제거 → 최신 대표 기사부터 1 관련 / 2 무관, 검색어 × 의미당 150건). 라벨은 DB에 쓰지 않음
+- **JSON 라벨링** (`056975a`): `evaluation/filtering/build_labeled_set.py`가 검색어를 계속 받아 라벨링 (검색어 → 기간 → 의미 → 수집 → 중복 제거 → 최신 대표 기사부터 1 관련 / 2 무관, 검색어 × 의미당 150건). 라벨은 DB에 쓰지 않음. 예전 "검증 키워드" 자리는 **고른 의미 이름**(예: `방송인 강남`)이 대신함
 - **실험 A를 정답 JSON으로** (`evaluation/filtering/exp_a_filtering.py`): 라벨링 때 저장한 기준으로 규칙 · LLM 판정을 다시 계산, LLM 판정은 `evaluation/filtering/results/llm_cache.json`에 캐시. 정답 '보류'는 빼고 시스템 '보류'는 관련으로 셈
 - **검색어 단독 검색 제거**: "검색어 + 연관어"(최대 8개)와 별칭만. 이유: "강남" 단독 결과가 상한을 채워 방송인 강남 기사가 잘 안 들어옴 (300건 중 100건 → 0건)
 - **`targets.yaml` 삭제**: 사람이 적은 값으로 LLM 후보를 덮어쓰던 기능 제거, 모든 곳이 LLM 후보(DB 캐시)만 사용. 1-b 검증어는 `VALIDATION_TERMS`로 옮김
@@ -449,12 +518,38 @@
   - 이미지 파일은 DB에 저장하지 않음 (팀 결정). 주소 · 캡션 · 설명만
   - 확인(30건씩): 방송인 강남 본문 27 / 신체 눈 30
 - **팀 공용 DB** (`1d28ca3`, `dcd106e`, `c4291f1`): PostgreSQL + pgvector (로컬 Docker → Supabase). 기사는 link 기준 한 번만 저장, 기간은 발행일로 조회 시 결정, 판정(`status`)과 정답(`label`) 분리
+  - **DB 담당에게 넘긴 0단계 저장 값** (예전 `docs/STRUCTURE.md`, 12-10에 옮김. PostgreSQL 시절 제안이라 `TEXT[]` · `JSONB` 표기. 지금은 Firestore)
+    - `qupict/prepare/sense.py`가 돌려주는 값은 `qupict/core/schemas.py`의 아래 형태. `.model_dump()`로 dict가 됨
+
+| 형태 | 필드 | 저장 위치 (제안) |
+| --- | --- | --- |
+| `SenseCandidates` | `query`, `senses`(최대 3개, 순서 = 자주 쓰이는 순), `model` | `query_senses`: 검색어 + 순번 + 아래 `Sense` 필드 + 생성 모델·일시 |
+| `Sense` | `name`, `definition`, `aliases[]`, `related_terms[]`, `is_custom` | 배열은 `TEXT[]` 또는 `JSONB` |
+| `SelectedSense` | `query`, `sense`, `excluded_terms[]`, `other_senses[]` | `topics`: 선택한 sense 참조 + `excluded_terms` + 기간 |
+
+  - 같은 검색어는 `query_senses`에 이미 있으면 LLM을 다시 부르지 않고 그 후보를 씀 (캐싱 = 후보 일관성)
+  - 직접 입력한 의미(`is_custom = true`)는 LLM 후보가 아니므로 `topics`에 sense 내용을 직접 저장하거나, `query_senses`에 별도 행으로 넣고 표시하도록 요청
+  - `excluded_terms`는 2단계 규칙 필터의 배제어, `other_senses`는 3단계 LLM 검증의 대조 기준
 - 의존성: `httpx==0.27.2` 고정 (openai 1.55.0과 0.28의 `proxies` 오류)
 
 ## 2026-11-04 ~ 06: 팀 개발 시작
 
 - 팀 개발용 `.gitignore` (`ca9937e`)
 - 기존 코드를 `qupict/`(파이프라인)와 `old/`(예전 평가 스크립트)로 옮김 (`13864c3`, 이름만 변경)
+- 기존 파일 → 새 파일 (예전 `docs/STRUCTURE.md`에 있던 표, 12-10에 옮김. 새 파일 경로는 12-07 역할별 폴더 기준)
+
+| 새 파일 | 기존 파일 |
+| --- | --- |
+| `run.py` | `main.py` |
+| `qupict/core/config.py` | `config.py` |
+| `qupict/core/schemas.py` | `app/schemas.py` |
+| `qupict/core/llm.py` | `app/embeddings.py` |
+| `qupict/prepare/sense.py` | `app/query_understanding.py` |
+| `qupict/prepare/collect.py` | `app/news_search.py` + `app/crawler.py` |
+| `qupict/prepare/filtering.py` | `app/deduplication.py` + `app/relevance_filter.py` |
+| `qupict/answer/retrieval.py` | `app/vector_store.py` (FAISS는 실험 B 비교용으로 유지, 서비스는 DB 벡터 검색) |
+| `qupict/answer/qa.py` | `app/rag_chain.py` |
+| `qupict/core/db.py`, `qupict/prepare/indexing.py` | 새로 작성 |
 
 ## 2026-07-18 ~ 31: 프로토타입 (ssshyun1001_개인프로젝트)
 
