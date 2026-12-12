@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:            # evaluation/filtering/ 안의 파일을 바로 실행해도 qupict를 찾을 수 있게
     sys.path.insert(0, str(ROOT))
 
-from evaluation.common import BinaryScores, print_table, save_results           # noqa: E402
+from evaluation.eval_utils import BinaryScores, print_table, save_results           # noqa: E402
 from qupict.prepare.filtering import LLM_BATCH_SIZE, llm_verify, rule_check, rule_verdict  # noqa: E402
 from qupict.core.schemas import Article, SelectedSense, Sense                          # noqa: E402
 from evaluation.filtering.labeled_store import LABELED_DIR, load_entries                      # noqa: E402

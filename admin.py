@@ -4,19 +4,8 @@ QuPicT 서비스 DB 관리
 질문에 쓸 기사를 미리 수집·판정·인덱싱한다.
 대상(topic)은 검색어와 선택한 의미의 조합이다.
 
-    python admin.py collect 강남 [--days 30] [--max 300]  새 대상 추가: LLM 의미 후보에서 고르기 → 수집 → 중복 제거
-    python admin.py collect-all [--days 30] [--max 300]   저장된 대상 모두 다시 수집 (새 기사만 크롤링) → 중복 제거
-    python admin.py filter-all  [--redo]                  2·3단계: 규칙 → LLM 판정 → DB 저장
-    python admin.py index-all   [--no-images]             4단계: 이미지 설명 → 청크 → 임베딩 → DB 저장
-    python admin.py status                                topic별 진행 현황
-    python admin.py init-db                               DB 검색 인덱스 만들기 (Firestore, 처음 한 번)
-
     *-all 명령은 --target으로 검색어를 제한할 수 있다.
     --redo는 기존 기사를 다시 판정한다. 사람이 붙인 정답 라벨은 유지한다.
-
-다른 용도의 실행 파일
-    python run.py ...         서비스: 검색어로 질문하기
-    python evaluate.py ...    평가: 정답 라벨, 질문 세트, 실험 A·B, 유사도 확인
 """
 from __future__ import annotations
 

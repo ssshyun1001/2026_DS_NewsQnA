@@ -1,9 +1,9 @@
 """
 속도 벤치마크: 최적화 전·후를 "같은 입력"으로 비교한다 (DB에는 쓰지 않는다. 팀 공용 Firestore를 건드리지 않음)
 
-    python evaluation/benchmark.py --target 강남 --save-metas m.json --out before.json   처음: 검색 결과 저장
-    python evaluation/benchmark.py --target 강남 --metas m.json --out after.json         다음: 같은 기사 목록으로
-    python evaluation/benchmark.py --compare before.json after.json                      두 결과 비교 (시간 + 내용)
+    python evaluation/speed_benchmark.py --target 강남 --save-metas m.json --out before.json   처음: 검색 결과 저장
+    python evaluation/speed_benchmark.py --target 강남 --metas m.json --out after.json         다음: 같은 기사 목록으로
+    python evaluation/speed_benchmark.py --compare before.json after.json                      두 결과 비교 (시간 + 내용)
 
 왜 run.py로 재지 않나: run.py는 한 번 수집한 기사를 DB에서 재사용하므로, 같은 검색어로 두 번째 돌리면
 크롤링·판정을 건너뛰어 공정한 비교가 안 된다. 그래서 단계 함수를 DB 없이(메모리에서) 직접 부른다.
@@ -213,7 +213,7 @@ def compare(before_path: str, after_path: str) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="python evaluation/benchmark.py")
+    p = argparse.ArgumentParser(prog="python evaluation/speed_benchmark.py")
     p.add_argument("--target", help="검색어 (DB에 저장된 topic)")
     p.add_argument("--sense", help="의미 이름 (생략하면 그 검색어의 첫 topic)")
     p.add_argument("--days", type=int, default=30)

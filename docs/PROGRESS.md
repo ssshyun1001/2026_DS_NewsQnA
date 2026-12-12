@@ -5,33 +5,7 @@
 
 ---
 
-## 지금 상태 (2026-12-07)
 
-| 영역 | 상태                                                                                         |
-| --- |--------------------------------------------------------------------------------------------|
-| 파이프라인 | ① 의미 구분 → ② 수집 → ③ 중복 제거 · 규칙/LLM 판정 → ④ 청크 · OCR · 임베딩 → ⑤ 이슈 Top 5 → ⑥ Hybrid 검색 + 근거 답변 |
-| LLM | 학교 팩트챗 Gateway, 채팅 `gemini-3.5-flash-lite`, 임베딩 `text-embedding-3-small`(1536차원)           |
-| DB | Google Cloud Firestore (GCP `qupict`, 서울 리전 `asia-northeast3`) + 벡터 검색                     |
-| 검색 | Hybrid (벡터 + BM25, RRF) 사용. HyDE · Multi-Query · Reranker는 실험 비교용. DB가 없으면 메모리 버전(벡터만) |
-| 웹 | `python web.py`, Cloud Run 배포 (main merge 시 자동), 최소 0 · 최대 1 인스턴스                          |
-| 코드 구조 | `qupict/core` · `prepare` · `answer` · `utils` (역할별), 실험은 `evaluation/`                                 |
-| 평가 | 실험 A(필터링, 라벨 988건) `evaluation/filtering/`, 실험 B(검색, 골든셋 87문항) `evaluation/retrieval/`    |
-| 테스트 | `python tests/run_offline.py` 18묶음                                                         |
-
-### 남은 일
-
-- [ ] **팀 상의**: [DISCUSSION.md](DISCUSSION.md) (배포 사이트 OCR 방식, Hybrid의 유사도 기준, 요청 제한, 답변의 일반 지식, CI, 버그 담당)
-- [ ] **불필요한 코드 정리**
-  - 지운 것: `old/` · `check_old.py` · `tools/migrate_supabase_to_firestore.py`(11-27), `requirements.txt`의 `pyyaml` · `web.py` 안 쓰는 `when` 변수 · `db.close_pool()` · `ocr.uses_gpu()` · `db.save_image_description` · `db.save_chunks`(12-06), `concurrency.py` 주석 Firestore 기준으로 수정(12-06)
-  - 결과 파일: `evaluation/filtering/results/20261112_expA_llm_verdict_reasons.csv`는 팀원과 이야기한 뒤 삭제. 나머지는 유지 (11-27 "코드 정리 목록" 2번 → 12-07부터 `docs/DISCUSSION.md` B-3에서 상의)
-- [ ] **GCP 설정**: Artifact Registry 정리 규칙(최근 2개만), $1 예산 알림, Cloud Run에 남은 `DATABASE_URL` · `POSTGRES_PASSWORD` 지우기
-- [ ] **골든셋에서 검색으로 못 맞추는 30문항**: 그대로 둘지 / 빼고 평가할지 / 그 의미 topic을 다시 수집할지. isplus 근거 줄은 CSV 의미 수정
-- [ ] **`서울여자대학교` 수집**: 골든셋 31문항이 이 검색어
-- [ ] **중복 제거 `noun` 기준**: 제목 고유명사가 검색어뿐이면 유사도 1.0 → noun 계산에서 검색어 · 별칭 빼기 검토
-- [ ] **유사도 기준 0.5 유지 여부**: `python evaluate.py sim`으로 0.4 / 0.45 / 0.5 비교
-- [ ] 언론사 기사 본문 · 이미지 수집 허용 여부 확인
-
----
 
 ## 2026-12-10: CLEANUP.md · STRUCTURE.md의 경과 기록을 이 로그로 합침, DBstructure.md
 

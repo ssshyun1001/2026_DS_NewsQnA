@@ -1,11 +1,6 @@
 """
 QuPicT 서비스 실행 파일 (터미널): 검색어로 뉴스를 모으고 질문한다
 
-    python run.py 애플 30                 검색어 + 기간(일) → 의미 선택 → 수집 → 필터 → 인덱싱 → 질문
-    python run.py                         검색어·기간을 입력받기
-    python run.py 애플 30 --max 30        수집할 최대 기사 수 (기본 100)
-    python run.py 애플 30 --timing        단계별 걸린 시간 표 보기 (속도 측정, qupict/utils/timing.py)
-
 단계별 구현 위치
     [0단계] 의미 선택     qupict/prepare/sense.py
     [1단계] 수집          qupict/prepare/collect.py
@@ -13,10 +8,6 @@ QuPicT 서비스 실행 파일 (터미널): 검색어로 뉴스를 모으고 질
     [4단계] 인덱싱        qupict/prepare/indexing.py
     [5단계] 검색 · 답변   qupict/answer/retrieval.py · qupict/answer/qa.py
     저장                  qupict/core/db.py (서비스 DB, Firestore)
-
-다른 용도의 실행 파일
-    python admin.py ...       서비스 DB 관리: 저장된 대상 미리 수집·판정·인덱싱, 현황, DB 검색 인덱스 만들기
-    python evaluate.py ...    평가: 정답 라벨, 질문 세트, 실험 A·B, 유사도 확인
 """
 from __future__ import annotations
 

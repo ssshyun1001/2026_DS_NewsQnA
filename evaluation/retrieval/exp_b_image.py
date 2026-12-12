@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from evaluation.common import print_table, save_results
+from evaluation.eval_utils import print_table, save_results
 from evaluation.retrieval.exp_b_hyde_hybrid import CHUNKS_PER_SEARCH, RANK_DEPTH, RRF_K, run
 from evaluation.retrieval.qa_set import load_qa
 

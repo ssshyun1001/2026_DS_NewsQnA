@@ -13,10 +13,6 @@ QuPicT 평가 도구
 
 정답 라벨은 현재 서비스 DB의 article_topics.label에 저장한다.
 라벨링과 실험은 명령 이름을 유지한 채 JSON 평가셋으로 옮길 예정이다.
-
-다른 용도의 실행 파일
-    python run.py ...       서비스: 검색어로 질문하기
-    python admin.py ...     서비스 DB 관리: 미리 수집·판정·인덱싱, 현황
 """
 from __future__ import annotations
 

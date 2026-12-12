@@ -221,8 +221,8 @@ python web.py                                       # http://127.0.0.1:8000
 │   │   ├── exp_b_image.py         이미지 질문 검색
 │   │   ├── similarity.py          유사도 확인
 │   │   └── results/               실험 B 결과
-│   ├── common.py          공통 지표 계산 · 결과 저장
-│   └── benchmark.py       단계별 속도 측정
+│   ├── eval_utils.py      공통 지표 계산 · 결과 저장
+│   └── speed_benchmark.py 단계별 속도 측정
 │
 └── docs/
     ├── PROGRESS.md        개발 로그 (날짜별)

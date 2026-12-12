@@ -161,7 +161,7 @@ def qa_report(query: str | None = None, qa_path=None) -> tuple[list[dict], list[
 
 
 def main_qa(query: str | None = None, qa_path=None) -> None:
-    from evaluation.common import print_table, save_results
+    from evaluation.eval_utils import print_table, save_results
     from evaluation.retrieval.qa_set import load_qa
 
     if not load_qa(qa_path, query=query):
