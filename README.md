@@ -225,6 +225,9 @@ python web.py                                       # http://127.0.0.1:8000
 │   ├── eval_utils.py      공통 지표 계산 · 결과 저장
 │   └── speed_benchmark.py 단계별 속도 측정
 │
+├── sample_data/           Firestore 데이터 샘플 (컬렉션 7개, 컬렉션마다 문서 5개 · JSON)
+│                          articles · chunks · topics · query_senses · article_topics · topic_keys · counters
+│
 └── docs/
     ├── PROGRESS.md        개발 로그 (날짜별)
     ├── DBstructure.md     DB 구조 (Firestore 컬렉션 · 필드 · 인덱스)

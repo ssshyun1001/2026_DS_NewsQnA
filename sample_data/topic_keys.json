@@ -1,0 +1,32 @@
+[
+  {
+    "_id": "05ea8795291958c5957d9a49",
+    "id": 68,
+    "sense_name": "자연현상 눈",
+    "query": "눈"
+  },
+  {
+    "_id": "0a0c39516c874aba9d7d0bec",
+    "id": 54,
+    "sense_name": "사과 파이",
+    "query": "애플"
+  },
+  {
+    "_id": "0cd44299dc9a7aa9afbf9dd1",
+    "id": 64,
+    "sense_name": "기업 엔비디아",
+    "query": "엔비디아"
+  },
+  {
+    "_id": "14189b22853f0543771c57d2",
+    "id": 25,
+    "sense_name": "기업 삼성전자",
+    "query": "삼전"
+  },
+  {
+    "_id": "32bce03dc37d2e58a47e5ddc",
+    "id": 4,
+    "sense_name": "방송인 강남",
+    "query": "강남"
+  }
+]

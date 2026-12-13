@@ -1,0 +1,127 @@
+[
+  {
+    "_id": "05ea8795291958c5957d9a49",
+    "created_at": "2026-11-12T17:34:14.623366+00:00",
+    "definition": "대기 중의 수증기가 얼어 지상으로 떨어지는 백색의 결정체",
+    "name": "자연현상 눈",
+    "model": "gemini-3.5-flash-lite",
+    "is_custom": false,
+    "last_used_at": "2026-11-20T02:27:44.277103+00:00",
+    "includes": [],
+    "use_count": 5,
+    "aliases": [
+      "강설",
+      "적설"
+    ],
+    "rank": 1,
+    "query": "눈",
+    "related_terms": [
+      "폭설",
+      "대설주의보",
+      "한파",
+      "적설량",
+      "결빙",
+      "제설",
+      "기상청"
+    ]
+  },
+  {
+    "_id": "0a0c39516c874aba9d7d0bec",
+    "created_at": "2026-11-15T14:42:57.523409+00:00",
+    "definition": "사과를 주원료로 하여 만든 파이",
+    "name": "사과 파이",
+    "model": "",
+    "use_count": 2,
+    "last_used_at": "2026-11-15T16:23:38.864445+00:00",
+    "includes": [],
+    "is_custom": true,
+    "aliases": [
+      "애플파이"
+    ],
+    "rank": null,
+    "query": "애플",
+    "related_terms": [
+      "사과",
+      "디저트",
+      "베이커리",
+      "계피",
+      "패스트푸드"
+    ]
+  },
+  {
+    "_id": "0cd44299dc9a7aa9afbf9dd1",
+    "created_at": "2026-11-16T15:24:27.675847+00:00",
+    "definition": "인공지능 반도체와 그래픽카드(GPU)를 개발하는 미국의 다국적 기술 기업",
+    "name": "기업 엔비디아",
+    "model": "gemini-3.5-flash-lite",
+    "use_count": 6,
+    "last_used_at": "2026-11-18T02:13:56.018441+00:00",
+    "includes": [],
+    "is_custom": false,
+    "aliases": [
+      "NVIDIA",
+      "nVidia"
+    ],
+    "rank": 1,
+    "query": "엔비디아",
+    "related_terms": [
+      "GPU",
+      "인공지능",
+      "AI",
+      "젠슨 황",
+      "반도체",
+      "실적",
+      "시가총액",
+      "주가"
+    ]
+  },
+  {
+    "_id": "14189b22853f0543771c57d2",
+    "created_at": "2026-11-13T17:34:30.772158+00:00",
+    "definition": "반도체, 스마트폰, 가전제품 등을 제조하는 대한민국의 글로벌 종합 전자 기업",
+    "name": "기업 삼성전자",
+    "model": "gemini-3.5-flash-lite",
+    "includes": [],
+    "last_used_at": "2026-11-24T10:01:18.728631+00:00",
+    "is_custom": false,
+    "use_count": 3,
+    "aliases": [
+      "삼성전자",
+      "Samsung"
+    ],
+    "rank": 1,
+    "query": "삼전",
+    "related_terms": [
+      "주가",
+      "반도체",
+      "갤럭시",
+      "실적",
+      "외국인",
+      "파운드리"
+    ]
+  },
+  {
+    "_id": "32bce03dc37d2e58a47e5ddc",
+    "definition": "한국에서 활동하는 방송인이자 가수",
+    "created_at": "2026-11-12T15:05:44.860752+00:00",
+    "name": "방송인 강남",
+    "model": "gemini-3.5-flash-lite",
+    "use_count": 24,
+    "last_used_at": "2026-12-06T14:11:02.310630+00:00",
+    "is_custom": false,
+    "includes": [],
+    "query": "강남",
+    "rank": 2,
+    "aliases": [
+      "M.I.B"
+    ],
+    "related_terms": [
+      "이상화",
+      "예능",
+      "유튜브",
+      "결혼",
+      "귀화",
+      "방송"
+    ]
+  }
+]
